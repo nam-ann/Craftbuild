@@ -51,7 +51,7 @@ namespace craftbuild {
     }
 
     u32 Chunk::column_seed(i32 seed, i32 x, i32 z) {
-        u32 h = reinterpret_cast<u32&>(seed);
+        u32 h = u32(seed);
         h ^= u32(x) + 0x9e3779b9u + (h << 6) + (h >> 2);
         h ^= u32(z) + 0x85ebca6bu + (h << 6) + (h >> 2);
         h ^= h >> 16;
@@ -479,9 +479,12 @@ namespace craftbuild {
                             f32 const dy = p.y - p0.y;
                             f32 const dz = p.z - p0.z;
 
-                            if (d == 0)      return Pos2D(current_face.back_face() ? height - dz : dz, width - dy);
-                            else if (d == 1) return Pos2D(dx, current_face.back_face() ? height - dz : dz);
-                            else             return Pos2D(current_face.back_face() ? width - dx : dx, height - dy);
+                            auto const result =
+                                d == 0 ? Pos2D(current_face.back_face() ? height - dz : dz, width - dy) :
+                                d == 1 ? Pos2D(dx, current_face.back_face() ? height - dz : dz) :
+                                         Pos2D(current_face.back_face() ? width - dx : dx, height - dy);
+
+                            return result;
                         };
 
                         auto& vertices        = data.vertices;
@@ -512,8 +515,7 @@ namespace craftbuild {
 
                         auto normal = Pos3D(0.0fz, 0.0fz, 0.0fz);
 
-                        d == 0 ? normal.x :
-                        d == 1 ? normal.y : normal.z = current_face.back_face() ? -1.0fz : 1.0fz;
+                        (d == 0 ? normal.x : d == 1 ? normal.y : normal.z) = current_face.back_face() ? -1.0fz : 1.0fz;
 
                         for (auto n : range<i32>(4)) normals.append(normal);
 

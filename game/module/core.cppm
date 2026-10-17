@@ -28,6 +28,6 @@ export namespace craftbuild {
     inline i32 render_distance = 32;
     inline i32 cpu_sleep_time = 180;
 
-    inline constexpr fsize MATH_PI = (fsize)Math_PI;
-    inline constexpr fsize MAXIMUM_CAMERA_ANGLE = (fsize)2.0000002384185791015625f;
+    inline constexpr fsize MATH_PI = fsize(Math_PI);
+    inline constexpr fsize MAXIMUM_CAMERA_ANGLE = 2.0000002384185791015625fz;
 }

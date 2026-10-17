@@ -246,12 +246,16 @@ namespace craftbuild {
                         if (auto chunk = world->get_chunk(cx, cy)) {
                             chunk.value().dirty.store(true, std::memory_order_release);
 
-                            if (block_pos.x >= 0 or block_pos.z >= 0 or block_pos.x < Chunk::WIDTH or block_pos.z < Chunk::WIDTH) {
-                                Pos2D<i32> neighbor_offsets[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
-                                for (auto const& offset : neighbor_offsets) {
-                                    if (auto neighbor = world->get_chunk(cx + offset.x, cy + offset.y)) neighbor.value().dirty.store(true, std::memory_order_release);
+                            auto mark_neighbor = [&](Pos2D<i32> offset) {
+                                if (auto neighbor = world->get_chunk(cx + offset.x, cy + offset.y)) {
+                                    neighbor.value().dirty.store(true, std::memory_order_release);
                                 }
-                            }
+                            };
+
+                            if (block_pos.x >= 0)            mark_neighbor({ -1, 0 });
+                            if (block_pos.x < Chunk::WIDTH)  mark_neighbor({ 1, 0 });
+                            if (block_pos.z >= 0)            mark_neighbor({ 0, -1 });
+                            if (block_pos.z < Chunk::WIDTH)  mark_neighbor({ 0, 1 });
                         }
                     }
                 }

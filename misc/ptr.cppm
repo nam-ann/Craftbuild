@@ -10,7 +10,7 @@ import misc.format;
 
 export namespace craftbuild {
 	template <typename T>
-	concept Traceable = requires(T t) { t._get_refs(std::declval<List<GCObject*>&>()); };
+	concept Traceable = requires(T t, List<GCObject*>& refs) { t._get_refs(refs); };
 
 	template <typename T>
 	struct Obj final : GCObject {
@@ -35,17 +35,20 @@ export namespace craftbuild {
 		GCObject* __value__ = nullptr;
 
 		inline void init() {
-			garbage_collector::register_object(__value__);
-			garbage_collector::add_root(__value__);
+			if (not __value__) [[unlikely]] return;
+
+			garbage_collector::register_object(*__value__);
+			garbage_collector::add_root(*__value__);
 		}
 
 		inline void ref() {
-			garbage_collector::add_root(__value__);
+			if (not __value__) [[unlikely]] return;
+			garbage_collector::add_root(*__value__);
 		}
 
 		inline void raw_clear() {
 			if (not __value__) [[unlikely]] return;
-			garbage_collector::remove_root(__value__);
+			garbage_collector::remove_root(*__value__);
 		}
 
 	public:

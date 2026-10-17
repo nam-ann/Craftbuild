@@ -113,12 +113,12 @@ namespace craftbuild {
                 continue;
             }
 
-            Message message = ReceiveQueue::parse(buffer);
+            auto const message = ReceiveQueue::parse(buffer);
             if (not message.content) continue;
 
             try {
                 if (message.content == "Connect") {
-                    Str name = message.arguments[0];
+                    Str const name = message.arguments[0];
 
                     server.connect(name);
                     client.name = name;
@@ -127,23 +127,23 @@ namespace craftbuild {
                     client.send_queue.store({ "Connected", { std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z), std::string(version) } });
                 }
                 else if (message.content == "Chat") {
-                    Str response = server.chat(message.arguments[0]);
+                    auto const response = server.chat(message.arguments[0]);
                     client.send_queue.store({ "Chat response", { response.std_str() } });
                 }
                 else if (message.content == "Get chunk version") {
-                    auto cx = std::stoi(message.arguments[0]);
-                    auto cy = std::stoi(message.arguments[1]);
+                    auto const cx = std::stoi(message.arguments[0]);
+                    auto const cy = std::stoi(message.arguments[1]);
 
                     if (auto chunk_ptr = server.get_chunk(cx, cy)) client.send_queue.store({ "Chunk version", { std::to_string(chunk_ptr.value().chunk_version), message.arguments[0], message.arguments[1]} });
                     else client.send_queue.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
                 }
                 else if (message.content == "Get chunk data") {
-                    auto cx = std::stoi(message.arguments[0]);
-                    auto cy = std::stoi(message.arguments[1]);
+                    auto const cx = std::stoi(message.arguments[0]);
+                    auto const cy = std::stoi(message.arguments[1]);
 
                     auto chunk_ptr = server.get_chunk(cx, cy);
                     if (chunk_ptr and chunk_ptr.value().generated.load(std::memory_order_acquire)) {
-                        const std::string world_data = server.serialize_chunk(cx, cy);
+                        std::string const world_data = server.serialize_chunk(cx, cy);
                         client.send_queue.store({ "Chunk data", { world_data, message.arguments[0], message.arguments[1] } });
                     }
                     else client.send_queue.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
@@ -153,30 +153,30 @@ namespace craftbuild {
                     client.send_queue.store({ "Block set" });
                 }
                 else if (message.content == "Get players data") {
-                    const std::string players_data = server.serialize_players();
+                    auto const players_data = server.serialize_players();
                     client.send_queue.store({ "Players data", { players_data } });
                 }
                 else if (message.content == "Set seed and world name") {
-                    i32 seed = std::stoi(message.arguments[0]);
-                    Str world_name = message.arguments[1];
+                    i32 const seed = std::stoi(message.arguments[0]);
+                    Str const world_name = message.arguments[1];
                     server.set_seed_and_world_name(seed, world_name);
                     client.send_queue.store({ "Set" });
                 }
                 else if (message.content == "Set render distance") {
-                    i32 rd = std::stoi(message.arguments[0]);
+                    i32 const rd = std::stoi(message.arguments[0]);
                     server.set_render_distance(rd);
                     client.send_queue.store({ "Set" });
                 }
                 else if (message.content == "Set sleep time CPU") {
-                    i32 stc = std::stoi(message.arguments[0]);
+                    i32 const stc = std::stoi(message.arguments[0]);
                     server.set_cpu_sleep_time(stc);
                     client.send_queue.store({ "Set" });
                 }
                 else if (message.content == "Update player pos") {
-                    Pos3D<fsize> pos{
-                        (fsize)std::stod(message.arguments[1]),
-                        (fsize)std::stod(message.arguments[2]),
-                        (fsize)std::stod(message.arguments[3])
+                    Pos3D<fsize> const pos{
+                        fsize(std::stod(message.arguments[1])),
+                        fsize(std::stod(message.arguments[2])),
+                        fsize(std::stod(message.arguments[3]))
                     };
                     server.update(message.arguments[0], pos);
                     client.send_queue.store({ "Updated" });
