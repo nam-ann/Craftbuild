@@ -9,26 +9,28 @@ ENABLE_WARNING
 
 module game.texture.atlas_texture;
 
+namespace std { namespace views = ranges::views; }
+
 namespace craftbuild {
     namespace atlas_texture {
-        void build_texture_array() {
-            Array images;
-            i32 current_layer = 0;
+        auto build_texture_array() -> void {
+            auto images = Array();
+            auto current_layer = 0;
 
             for (auto const& block : block_registry::registry) {
                 if (block.texture.is_null()) continue;
 
-                Ref<Image> original_img = block.texture->get_image();
+                auto original_img = block.texture->get_image();
                 if (original_img.is_null()) continue;
 
-                block.block.value().base_texture_layer = current_layer;
-                log<LogType::VERBOSE>(""f << block.name << " assigned layer: " << current_layer);
+                block.block->base_texture_layer = current_layer;
+                log<LogType::VERBOSE>("{} assigned layer: {}"f(block.name, current_layer));
 
-                i32 width = original_img->get_width();
-                i32 face_count = width / IMAGE_SIZE;
+                auto width = original_img->get_width();
+                auto face_count = width / IMAGE_SIZE;
 
-                for (auto i : range<i32>(face_count)) {
-                    Ref<Image> tile = original_img->get_region(Rect2i(i * IMAGE_SIZE, 0, IMAGE_SIZE, IMAGE_SIZE));
+                for (auto i : std::views::iota(0, face_count)) {
+                    auto tile = original_img->get_region(Rect2i(i * IMAGE_SIZE, 0, IMAGE_SIZE, IMAGE_SIZE));
 
                     tile->convert(Image::FORMAT_RGBA8);
                     tile->fix_alpha_edges();
@@ -42,10 +44,10 @@ namespace craftbuild {
             if (images.size() == 0) return;
 
             atlas_texture.instantiate();
-            Error err = atlas_texture->create_from_images(images);
+            auto err = atlas_texture->create_from_images(images);
 
-            if (err != OK) log<LogType::ERROR>("Error: create_from_images failed code: "f << i32(err));
-            else log<LogType::VERBOSE>("TextureArray build success: "f << current_layer << " layers.");
+            if (err != OK) log<LogType::ERROR>("Error: create_from_images failed code: {}"f(i32(err)));
+            else log<LogType::VERBOSE>("TextureArray build success: {} layers"f(current_layer));
         }
     }
 }

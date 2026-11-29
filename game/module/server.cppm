@@ -13,13 +13,9 @@ export module game.server;
 
 import std;
 
-import misc.str;
-import misc.dict;
-import misc.list;
-import misc.range;
-import misc.number;
-import misc.format;
 import misc.pos;
+import misc.string;
+import misc.number;
 import game.core;
 import game.block;
 import game.world;
@@ -37,9 +33,9 @@ using namespace godot;
 export namespace craftbuild {
     struct Client final {
         ReceiveQueue receive_queue;
-        SendQueue send_queue;
-        Str name;
-        Str ip_addr;
+        SendDeque send_queue;
+        std::string name;
+        std::string ip_addr;
     };
 
     class Server final : public Node {
@@ -47,20 +43,18 @@ export namespace craftbuild {
 
         Ref<TCPServer> tcp_server;
         World server;
-        Dict<Ref<StreamPeerTCP>, Client> clients;
+        std::unordered_map<Ref<StreamPeerTCP>, Client> clients;
 
 		std::atomic<bool> running = true;
-        std::jthread gc_thread;
         std::jthread log_thread;
 
     public:
-        void _ready() override;
-        void _process(f64 delta) override;
-        void _exit_tree() override;
+        auto _ready() -> void override;
+        auto _process(f64 delta) -> void override;
+        auto _exit_tree() -> void override;
 
-        void start_gc_thread();
-        void start_log_thread();
+        auto start_log_thread() -> void;
 
-		static void _bind_methods() {}
+		static auto _bind_methods() -> void {}
     };
 }

@@ -50,15 +50,6 @@
     <ClCompile Include="game\module\player\skin_manager.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="misc\format.cppm">
-      <Filter>Header Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\ptr.cppm">
-      <Filter>Header Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\pos.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="game\source\player\skin_manager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -81,21 +72,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\environment.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\str.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\hasher.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\dict.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\range.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\list.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\command.cppm">
@@ -140,13 +116,7 @@
     <ClCompile Include="game\source\world\terrain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="misc\gc.cppm">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="game\source\environment.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="misc\set.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\block\redstone.cppm">
@@ -177,6 +147,18 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\source\world\world.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="misc\raii.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="misc\string.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="misc\pos.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="misc\multi_array.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

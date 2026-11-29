@@ -1,45 +1,41 @@
 module game.thread;
 
+namespace std { namespace views = ranges::views; }
+
 namespace craftbuild {
     namespace thread_registry {
-        void register_thread(Str const& thread_name) {
-            std::lock_guard lock(threads_mutex);
+        auto register_thread(std::string_view thread_name) -> void {
+            auto const lock = std::lock_guard(threads_mutex);
             threads[std::this_thread::get_id()] = thread_name;
         }
 
-        Str get_name(std::jthread::id const& thread_id) {
-            std::lock_guard lock(threads_mutex);
+        auto get_name(std::jthread::id const& thread_id) -> std::string {
+            auto const lock = std::lock_guard(threads_mutex);
             auto it = threads.find(thread_id);
             if (it == threads.end()) return "Main";
             return it->second;
         }
     }
 
-    ThreadPool::ThreadPool(usize n) : stop(false) {
-        for (usize i : range(n)) {
-            workers.emplace([this]() {
+    ThreadPool::ThreadPool(usize n) {
+        for (usize i : std::views::iota(0uz, n)) {
+            workers.emplace_back([this, i](std::stop_token stop) {
                 while (true) {
-                    std::function<void()> task;
+                    std::function<void(usize)> task;
                     {
-                        std::unique_lock lock(mutex);
-                        cv.wait(lock, [this] { return stop or not tasks.empty(); });
+                        auto lock = std::unique_lock(mutex);
+                        cv.wait(lock, [this, stop] { return stop.stop_requested() or not tasks.empty(); });
 
-                        if (stop and tasks.empty()) return;
+                        if (stop.stop_requested() and tasks.empty()) return;
 
                         task.swap(tasks.front());
                         tasks.pop();
                     }
-                    task();
+                    task(i);
                 }
             });
         }
     }
 
-    ThreadPool::~ThreadPool() {
-        {
-            std::lock_guard lock(mutex);
-            stop = true;
-        }
-        cv.notify_all();
-    }
+    ThreadPool::~ThreadPool() { cv.notify_all(); }
 }

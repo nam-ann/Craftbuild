@@ -32,11 +32,12 @@ module game.main;
 import game.player;
 import game.command;
 
-using namespace std::chrono_literals;
+using namespace std::literals;
+
+namespace std { namespace views = ranges::views; }
 
 namespace craftbuild {
-    void Main::_ready() {
-        start_gc_thread();
+    auto Main::_ready() -> void {
         start_log_thread();
 
         meta_registry::register_metadata("transparent");
@@ -55,35 +56,35 @@ namespace craftbuild {
         block_registry::register_block<RedstoneBlock>("Redstone Block", "redstone_block.png");
         block_registry::register_block<RedstoneDust> ("Redstone Dust" , "redstone_dust.glb");
 
-        Biome plains;
+        auto plains = Biome();
         plains.base_height = 5.0f;
         plains.base_noise = 0.1f;
         plains.detail_height = 4.0f;
         plains.detail_noise = 0.2f;
         plains.min_height = 40;
 
-        Biome normal;
+        auto normal = Biome();
         normal.base_height = 60.0f;
         normal.base_noise = 0.05f;
         normal.detail_height = 8.0f;
         normal.detail_noise = 0.5f;
         normal.min_height = 40;
 
-        Biome mountains;
+        auto mountains = Biome();
         mountains.base_height = 140.0f;
         mountains.base_noise = 0.02f;
         mountains.detail_height = 35.0f;
         mountains.detail_noise = 0.15f;
         mountains.min_height = 40;
 
-        Biome jagged_peaks;
+        auto jagged_peaks = Biome();
         jagged_peaks.base_height = 180.0f;
         jagged_peaks.base_noise = 0.01f;
         jagged_peaks.detail_height = 60.0f;
         jagged_peaks.detail_noise = 0.4f;
         jagged_peaks.min_height = 60;
 
-        Biome cherry_grove;
+        auto cherry_grove = Biome();
         cherry_grove.base_height = 50.0f;
         cherry_grove.base_noise = 0.08f;
         cherry_grove.detail_height = 15.0f;
@@ -101,7 +102,7 @@ namespace craftbuild {
         cave_registry::register_cave("Deep Noodle", { CaveType::NOODLE, 0.35f, 0.08f });
 
         {
-            std::unique_lock lock(player_mutex);
+            auto const lock = std::unique_lock(player_mutex);
             player_ptr = get_node<Player>("Player");
         }
         if (not load_userdata()) log<LogType::WARNING>("Userdata file not found.");
@@ -112,101 +113,96 @@ namespace craftbuild {
         log<LogType::INFO>("Main initialized");
     }
 
-    void Main::_process(f64 delta) {
-        Player* player = static_cast<Player*>(player_ptr);
+    auto Main::_process(f64 delta) -> void {
+        auto player = static_cast<Player*>(player_ptr);
         if (not player) return;
 
 		auto const player_pos = player->get_global_position();
-        player_x.store(player_pos.x, std::memory_order_relaxed);
-        player_y.store(player_pos.y, std::memory_order_relaxed);
-        player_z.store(player_pos.z, std::memory_order_relaxed);
+        player_x.store(player_pos.x, std::memory_order::relaxed);
+        player_y.store(player_pos.y, std::memory_order::relaxed);
+        player_z.store(player_pos.z, std::memory_order::relaxed);
 
-        static Pos3D<fsize> last_sent_pos;
+        static auto last_sent_pos = Pos3D<fsize>();
 
         if (not server_ptr) {
-            if (player_pos - last_sent_pos > Pos3D<fsize>(0.01f, 0.01f, 0.01f)) {
+            if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
                 last_sent_pos = player_pos;
-                send_queue.store({ "Update player pos", { player_name.std_str(), std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
+                send_queue.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
 
-            static auto last_sent_get_player_request = std::chrono::high_resolution_clock::now();
-            auto elapsed = std::chrono::high_resolution_clock::now() - last_sent_get_player_request;
+            static auto last_sent_get_player_request = std::chrono::steady_clock::now();
+            auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
             
             if (elapsed >= 1s) {
-                last_sent_get_player_request = std::chrono::high_resolution_clock::now();
-                send_queue.store({ "Get players data", { player_name.std_str() } });
+                last_sent_get_player_request = std::chrono::steady_clock::now();
+                send_queue.store({ "Get players data", { player_name } });
             }
         }
         else {
-            if (player_pos - last_sent_pos > Pos3D<fsize>(0.01f, 0.01f, 0.01f)) {
-                server_ptr.value().update(player_name, player_pos);
+            if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
+                server_ptr->update(player_name, player_pos);
             }
 
-            static auto last_sent_get_player_request = std::chrono::high_resolution_clock::now();
-            auto elapsed = std::chrono::high_resolution_clock::now() - last_sent_get_player_request;
+            static auto last_sent_get_player_request = std::chrono::steady_clock::now();
+            auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
             
-            if (Player* player = static_cast<Player*>(player_ptr); player and elapsed >= 1s) {
-                std::unique_lock lock(player_mutex);
-                auto& player_data = server_ptr.value().players[player_name];
+            if (elapsed >= 1s) {
+                auto const lock = std::unique_lock(player_mutex);
+                auto& player_data = server_ptr->players[player_name];
 
                 player->hp = player_data.hp;
-                std::memcpy(&player->hotbar, &player_data.hotbar, sizeof(u32) * PlayerData::HOTBAR_SIZE);
+                std::memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
             }
         }
 
-        List<Pos2D<i32>> chunks_to_upload;
-        {
-            std::lock_guard lock(ready_chunks_queue_mutex);
-            ready_chunks_queue.swap(chunks_to_upload);
-        }
+        static auto deferred_chunks = std::vector<Pos2D<i32>>{};
 
-        List<Pos2D<i32>> deferred_chunks;
-        {
-            PackedVector3Array vertices;
-            PackedVector3Array normals;
-            PackedInt32Array indices;
-            PackedVector2Array uvs;
-            PackedVector2Array uvs_layer;
+        static auto vertices = PackedVector3Array();
+        static auto normals = PackedVector3Array();
+        static auto indices = PackedInt32Array();
+        static auto uvs = PackedVector2Array();
+        static auto uvs_layer = PackedVector2Array();
 
-            PackedVector3Array total_collision_faces;
+        static auto total_collision_faces = PackedVector3Array();
 
-            static constexpr auto max_updates = 8;
-            i32 updates_this_frame = 0;
+        static constexpr auto max_updates = 8;
+        auto updates_this_frame = 0;
 
+        auto upload = [&](std::vector<Pos2D<i32>>& chunks_to_upload) {
             for (auto& chunk_pos : chunks_to_upload) {
                 if (updates_this_frame >= max_updates) {
-                    deferred_chunks.append(chunk_pos);
+                    deferred_chunks.push_back(chunk_pos);
                     continue;
                 }
 
                 auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
 
-                Ptr<MeshesData> chunk_data_ptr = nullptr;
+                auto chunk_data_ptr = std::unique_ptr<MeshesData>();
                 {
-                    std::lock_guard lock(chunk_render.mesh_mutex);
+                    auto const lock = std::lock_guard(chunk_render.mesh_mutex);
                     if (chunk_render.pending_meshes_data) chunk_data_ptr.swap(chunk_render.pending_meshes_data);
                 }
 
                 if (not chunk_data_ptr) continue;
-                auto& chunk_data = chunk_data_ptr.value();
+                auto& chunk_data = *chunk_data_ptr;
 
-                for (u8 sub_idx : range<u8>(4)) {
+                for (auto sub_idx : std::views::iota(0, 4)) {
                     auto& data = chunk_data[sub_idx];
 
-                    if (data.vertices) {
-                        vertices.resize(len(data.vertices));
-                        normals.resize(len(data.normals));
-                        indices.resize(len(data.indices));
-                        uvs.resize(len(data.uvs));
-                        uvs_layer.resize(len(data.uvs_layer));
+                    if (not data.vertices.empty()) {
+                        vertices.resize(data.vertices.size());
+                        normals.resize(data.normals.size());
+                        indices.resize(data.indices.size());
+                        uvs.resize(data.uvs.size());
+                        uvs_layer.resize(data.uvs_layer.size());
 
-                        std::memcpy(vertices.ptrw(), data.vertices.data(), len(data.vertices) * sizeof(Pos3D<f32>));
-                        std::memcpy(normals.ptrw(), data.normals.data(), len(data.normals) * sizeof(Pos3D<f32>));
-                        std::memcpy(indices.ptrw(), data.indices.data(), len(data.indices) * sizeof(i32));
-                        std::memcpy(uvs.ptrw(), data.uvs.data(), len(data.uvs) * sizeof(Pos2D<f32>));
-                        std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), len(data.uvs_layer) * sizeof(Pos2D<f32>));
+                        std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
+                        std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
+                        std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
+                        std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
+                        std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
 
-                        Array arrays;
+                        auto arrays = Array();
                         arrays.resize(Mesh::ARRAY_MAX);
 
                         arrays[Mesh::ARRAY_VERTEX] = vertices;
@@ -215,18 +211,19 @@ namespace craftbuild {
                         arrays[Mesh::ARRAY_TEX_UV] = uvs;
                         arrays[Mesh::ARRAY_TEX_UV2] = uvs_layer;
 
-                        Ref<ArrayMesh> mesh;
+                        auto mesh = Ref<ArrayMesh>();
                         mesh.instantiate();
 
                         mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
                         update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
 
-                        i32 const current_size = i32(total_collision_faces.size());
-                        total_collision_faces.resize(current_size + len(data.collision_faces));
-                        std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), len(data.collision_faces) * sizeof(Pos3D<f32>));
+                        auto const current_size = i32(total_collision_faces.size());
+                        total_collision_faces.resize(current_size + data.collision_faces.size());
+
+                        std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
                     }
 
-                    if (not data.complex_instance) {
+                    if (data.complex_instance.empty()) {
                         ++updates_this_frame;
                         continue;
                     }
@@ -237,37 +234,37 @@ namespace craftbuild {
                         chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.dynamic_body);
                     }
                     else while (chunk_render.dynamic_body->get_child_count() > 0) {
-                        Node* child = chunk_render.dynamic_body->get_child(0);
+                        auto child = chunk_render.dynamic_body->get_child(0);
                         chunk_render.dynamic_body->remove_child(child);
                         child->queue_free();
                     }
 
-                    Dict<u32, List<ComplexBlockInstance>> grouped_instances;
+                    auto grouped_instances = std::unordered_map<u32, std::vector<ComplexBlockInstance>>();
                     for (auto&& inst : data.complex_instance) {
-                        Ref<BoxShape3D> box;
+                        auto box = Ref<BoxShape3D>();
                         box.instantiate();
                         box->set_size(Vector3(1.0f, 0.1f, 1.0f));
 
-                        CollisionShape3D* col_shape = memnew(CollisionShape3D);
+                        auto col_shape = memnew(CollisionShape3D);
                         col_shape->set_shape(box);
                         col_shape->set_position(Vector3(inst.local_pos.x + 0.5f, inst.local_pos.y + 0.5f, inst.local_pos.z + 0.5f));
 
                         chunk_render.dynamic_body->add_child(col_shape);
-                        grouped_instances[inst.block_id].emplace(std::move(inst));
+                        grouped_instances[inst.block_id].emplace_back(std::move(inst));
                     }
 
                     for (auto const& [id, instances] : grouped_instances) {
-                        if (id >= len(block_registry::registry)) continue;
+                        if (id >= block_registry::registry.size()) continue;
 
-                        Ref<MultiMesh> multimesh;
+                        auto multimesh = Ref<MultiMesh>();
                         multimesh.instantiate();
                         multimesh->set_transform_format(MultiMesh::TRANSFORM_3D);
                         multimesh->set_mesh(block_registry::registry[id].mesh);
-                        multimesh->set_instance_count(i32(len(instances)));
+                        multimesh->set_instance_count(i32(instances.size()));
 
-                        for (usize i : range(len(instances))) {
+                        for (auto i : std::views::iota(0uz, instances.size())) {
                             auto const& inst = instances[i];
-                            Transform3D transform;
+                            auto transform = Transform3D();
                             transform.origin = Vector3(inst.local_pos.x, inst.local_pos.y + 0.01f, inst.local_pos.z);
                             multimesh->set_instance_transform(i32(i), transform);
                         }
@@ -287,89 +284,71 @@ namespace craftbuild {
 
                 ++updates_this_frame;
             }
-        }
+        };
 
-        {
-            std::lock_guard lock(ready_chunks_queue_mutex);
-            for (auto& chunk_pos : deferred_chunks) ready_chunks_queue.append(chunk_pos);
+        upload(deferred_chunks);
+
+        for (auto&& [queue, mutex] : std::views::zip(ready_chunk_queues, ready_chunk_queues_mutexes)) {
+            auto chunks_to_upload = std::vector<Pos2D<i32>>{};
+            {
+                auto const lock = std::lock_guard(mutex);
+                queue.swap(chunks_to_upload);
+            }
+
+            upload(chunks_to_upload);
         }
     }
 
-    void Main::_exit_tree() {
-		running.store(false, std::memory_order_relaxed);
-        server_ptr.clear();
+    auto Main::_exit_tree() -> void {
+		running.store(false, std::memory_order::relaxed);
         loop_cv.notify_all();
         save_userdata();
     }
 
-    void Main::init_singleplayer() {
+    auto Main::init_singleplayer() -> void {
         log<LogType::INFO>("Starting local server...");
-        server_ptr = new Obj<World>();
-        server_ptr.value().connect(player_name);
+        server_ptr = std::make_unique<World>();
+        server_ptr->connect(player_name);
 
         if (auto player = static_cast<Player*>(player_ptr)) {
-            std::unique_lock lock(player_mutex);
-            player->set_global_position(server_ptr.value().players[player_name].pos);
+            auto const lock = std::unique_lock(player_mutex);
+            player->set_global_position(server_ptr->players[player_name].pos);
         }
 
         start_scheduler_thread();
     }
 
-    void Main::init_multiplayer() {
-        start_network_thread();
-    }
+    auto Main::init_multiplayer() -> void { start_network_thread(); }
 
-    void Main::setup_voxel_material() {
-        Ref<ShaderMaterial> mat;
-        mat.instantiate();
+    auto Main::setup_voxel_material() -> void {
+        static constexpr auto shader_path = "res://assets/shaders/visual.gdshader"fs;
+        static auto const g_shader_path = to_gstring(shader_path);
 
-        String shader_path = "res://assets/shaders/visual.gdshader";
-
-        Ref<Shader> shader;
+        auto shader = Ref<Shader>();
         shader.instantiate();
 
-        if (FileAccess::file_exists(shader_path)) {
-            Ref<FileAccess> file = FileAccess::open(shader_path, FileAccess::READ);
-            if (file.is_valid()) {
-                String shader_code = file->get_as_text();
-                shader->set_code(shader_code);
-            }
-			else log<LogType::ERROR>("Failed to open shader file at: "f << shader_path.utf8());
+        if (FileAccess::file_exists(g_shader_path)) {
+            auto const file = FileAccess::open(g_shader_path, FileAccess::READ);
+
+            if (file.is_valid()) shader->set_code(file->get_as_text());
+			else log<LogType::ERROR>("Failed to open shader file at: {}"f(shader_path));
         }
-        else log<LogType::ERROR>("Shader file not found at: "f << shader_path.utf8());
+        else log<LogType::ERROR>("Shader file not found at: {}"f(shader_path));
 
-        mat->set_shader(shader);
-        mat->set_shader_parameter("u_texture_array", atlas_texture::atlas_texture);
-
-        world_material = mat;
+        world_material = Ref<ShaderMaterial>();
+        world_material.instantiate();
+        world_material->set_shader(shader);
+        world_material->set_shader_parameter("u_texture_array", atlas_texture::atlas_texture);
     }
 
-    void Main::start_gc_thread() {
-        if (gc_thread.joinable()) return;
-
-        auto worker = [this]() {
-            thread_registry::register_thread("GC");
-            log<LogType::INFO>("GC thread started");
-
-            while (running.load(std::memory_order_relaxed)) {
-                garbage_collector::collect();
-                std::this_thread::sleep_for(5s);
-            }
-
-            garbage_collector::collect();
-        };
-
-        gc_thread = std::jthread(worker);
-    }
-
-    void Main::start_log_thread() {
+    auto Main::start_log_thread() -> void {
         if (log_thread.joinable()) return;
 
-        auto worker = [this]() {
+        auto worker = [this] {
             thread_registry::register_thread("Log");
             log<LogType::INFO>("Log thread started");
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order::relaxed)) {
                 LogQueue::flush();
                 std::this_thread::sleep_for(1s);
             }
@@ -380,14 +359,14 @@ namespace craftbuild {
         log_thread = std::jthread(worker);
     }
 
-    void Main::start_network_thread() {
+    auto Main::start_network_thread() -> void {
         if (network_thread.joinable()) return;
 
-        auto worker = [this]() {
+        auto worker = [this] {
             thread_registry::register_thread("Network");
             log<LogType::INFO>("Network thread started");
 
-            Ref<StreamPeerTCP> client_peer;
+            auto client_peer = Ref<StreamPeerTCP>();
             client_peer.instantiate();
 
             log<LogType::INFO>("Connecting to server...");
@@ -401,118 +380,129 @@ namespace craftbuild {
                 goto RECONNECT;
             }
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order::relaxed)) {
                 client_peer->poll();
                 auto status = client_peer->get_status();
 
-                if (status == StreamPeerTCP::STATUS_CONNECTED) break;
-                if (status == StreamPeerTCP::STATUS_ERROR or status == StreamPeerTCP::STATUS_NONE) {
+                switch (status) {
+                case StreamPeerTCP::STATUS_CONNECTED: goto BREAK;
+
+                case StreamPeerTCP::STATUS_ERROR:
+                case StreamPeerTCP::STATUS_NONE:
                     log<LogType::WARNING>("Lost connect to server");
                     log<LogType::INFO>("Reconnecting to server...");
                     goto RECONNECT;
                 }
 
                 std::this_thread::sleep_for(10ms);
+                continue;
+
+            BREAK:
+                break;
             }
 
-            send_queue.store({ "Connect", { player_name.std_str() }});
-            List<char> buffer;
+            send_queue.store({ "Connect", { player_name }});
+            auto buffer = ""s;
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order::relaxed)) {
                 send_queue.send(**client_peer);
-                buffer.fill(0);
+                std::ranges::fill(buffer, 0);
 
                 auto const recv_state = receive_queue.receive(**client_peer, buffer);
 
-                if (recv_state == ReceiveState::WAITING) {
+                switch (recv_state) {
+                case ReceiveState::WAITING:
                     std::this_thread::sleep_for(100ms);
                     continue;
-                }
-                if (recv_state == ReceiveState::ERROR) {
+
+                case ReceiveState::ERROR:
                     log<LogType::WARNING>("Lost connect to server");
                     log<LogType::INFO>("Reconnecting to server...");
                     goto RECONNECT;
                 }
 
-                Message message = ReceiveQueue::parse(buffer);
-                if (not message.content) continue;
+                auto const message = ReceiveQueue::parse(buffer);
+                if (message.content.empty()) continue;
 
                 if (message.content == "Connected") {
                     log<LogType::INFO>("Connected to server");
 
-                    Pos3D<fsize> player_pos{
+                    auto player_pos = Pos3D{
                         fsize(std::stod(message.arguments[0])),
                         fsize(std::stod(message.arguments[1])),
                         fsize(std::stod(message.arguments[2]))
                     };
 
-                    if (Str server_version = message.arguments[3]; server_version != version) {
-                        log<LogType::WARNING>("Server version"f << "(" << server_version << ")" << " mismatch with current version(" << version << ")");
+                    if (auto const& server_version = message.arguments[3]; server_version != std::string_view(VERSION)) {
+                        log<LogType::WARNING>("Server version({}) mismatch with current version({})"f(server_version, VERSION));
                     }
 
                     if (auto player = static_cast<Player*>(player_ptr)) {
-                        std::unique_lock lock(player_mutex);
+                        auto const lock = std::unique_lock(player_mutex);
                         player->call_deferred("set_global_position", Vector3(player_pos));
                     }
                     break;
                 }
-                    
+                
                 std::this_thread::sleep_for(10ms);
             }
 
             requested_chunks.clear();
             start_scheduler_thread();
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order::relaxed)) {
                 send_queue.send(**client_peer);
-                buffer.fill(0);
+                std::ranges::fill(buffer, 0);
 
                 auto const recv_state = receive_queue.receive(**client_peer, buffer);
-                if (recv_state == ReceiveState::WAITING) {
+                switch (recv_state) {
+                case ReceiveState::WAITING:
                     std::this_thread::sleep_for(100ms);
                     continue;
-                }
-                if (recv_state == ReceiveState::ERROR) {
+
+                case ReceiveState::ERROR:
                     log<LogType::WARNING>("Lost connect to server");
                     log<LogType::INFO>("Reconnecting to server...");
                     goto RECONNECT;
                 }
 
-                Message message = ReceiveQueue::parse(buffer);
-                if (not message.content) continue;
+                auto message = ReceiveQueue::parse(buffer);
+                if (message.content.empty()) continue;
 
                 try {
                     if (message.content == "Chunk version") {
-                        u8 chunk_version = std::stoi(message.arguments[0]);
-                        auto cx = std::stoi(message.arguments[1]), cy = std::stoi(message.arguments[2]);
+                        auto const chunk_version = u8(std::stoi(message.arguments[0]));
+                        auto const [cx_str, cy_str] = std::tuple(&message.arguments[1], &message.arguments[2]);
+                        auto const [cx, cy] = std::tuple(std::stoi(*cx_str), std::stoi(*cy_str));
 
-                        if (auto chunk = get_chunk(cx, cy); not chunk or chunk.value().chunk_version != chunk_version) send_queue.store({ "Get chunk data", { std::to_string(cx), std::to_string(cy) } });
+                        if (auto chunk = get_chunk(cx, cy); not chunk or chunk->chunk_version != chunk_version) {
+                            send_queue.store({ "Get chunk data",{ *cx_str, *cy_str } });
+                        }
                     }
                     else if (message.content == "Chunk data") {
                         // Unzip
-                        if (len(buffer) < sizeof(u32)) {
-                            log<LogType::ERROR>("Received chunk data is too small("f << len(buffer) << "). Packet might be corrupted");
+                        if (buffer.size() < sizeof(u32)) {
+                            log<LogType::ERROR>("Received chunk data is too small({}). Packet might be corrupted"f(buffer.size()));
                             continue;
                         }
 
-                        std::string base64_payload = message.arguments[0];
-                        String godot_base64_str = base64_payload.c_str();
-                        PackedByteArray payload = Marshalls::get_singleton()->base64_to_raw(godot_base64_str);
+                        auto const& base64_payload = message.arguments[0];
+                        auto const payload = Marshalls::get_singleton()->base64_to_raw(to_gstring(base64_payload));
 
                         if (payload.size() < sizeof(u32)) {
-                            log<LogType::ERROR>("Received chunk data is too small("f << payload.size() << ") to contain uncompressed size. Packet might be corrupted");
+                            log<LogType::ERROR>("Received chunk data is too small({})) to contain uncompressed size. Packet might be corrupted"f(payload.size()));
                             continue;
                         }
 
-                        u32 uncompressed_size = 0;
+                        auto uncompressed_size = 0u;
                         memcpy(&uncompressed_size, payload.ptr(), sizeof(u32));
 
-                        size_t compressed_size = payload.size() - sizeof(u32);
-                        PackedByteArray compressed_pba;
+                        auto const compressed_size = u64(payload.size() - sizeof(u32));
+                        auto compressed_pba = PackedByteArray();
                         compressed_pba.resize(compressed_size);
                         memcpy(compressed_pba.ptrw(), payload.ptr() + sizeof(u32), compressed_size);
 
-                        PackedByteArray decompressed_pba = compressed_pba.decompress(uncompressed_size, FileAccess::COMPRESSION_ZSTD);
+                        auto const decompressed_pba = compressed_pba.decompress(uncompressed_size, FileAccess::COMPRESSION_ZSTD);
 
                         if (decompressed_pba.is_empty() and uncompressed_size > 0) {
                             log<LogType::ERROR>("Failed to decompress chunk data. Packet might be corrupted");
@@ -520,136 +510,141 @@ namespace craftbuild {
                         }
 
                         // Deserialize
-                        std::string world_data(reinterpret_cast<char const*>(decompressed_pba.ptr()), decompressed_pba.size());
-                        std::stringstream is(world_data, std::ios::binary | std::ios::in);
+                        auto const world_data = std::string(reinterpret_cast<char const*>(decompressed_pba.ptr()), decompressed_pba.size());
+                        auto is = std::istringstream(world_data, std::ios::binary);
 
-                        auto cx = std::stoi(message.arguments[1]), cy = std::stoi(message.arguments[2]);
-                        auto& chunk = get_or_create_chunk(cx, cy).value();
-                        std::unique_lock data_lock(chunk.data_mutex);
-                        chunk.clear();
+                        auto const [cx, cy] = std::tuple(std::stoi(message.arguments[1]), std::stoi(message.arguments[2]));
+                        auto& chunk = *get_or_create_chunk(cx, cy);
 
-                        is.read(reinterpret_cast<char*>(&chunk.blocks[0][0][0]), u64(Chunk::WIDTH * Chunk::HEIGHT * Chunk::WIDTH * sizeof(u8)));
+                        {
+                            auto const data_lock = std::unique_lock(chunk.data_mutex);
+                            chunk.clear();
 
-                        is.read(reinterpret_cast<char*>(&chunk.block_ids_size), sizeof(u8));
-                        is.read(reinterpret_cast<char*>(&chunk.block_ids), sizeof(u32) * 256);
+                            is.read(reinterpret_cast<char*>(&chunk.blocks), sizeof chunk.blocks);
 
-                        u8 id2block_size = 0;
-                        is.read(reinterpret_cast<char*>(&id2block_size), sizeof(u8));
-                        chunk.id2block.reserve(id2block_size);
-                        for (auto j : range<u8>(id2block_size)) {
-                            u32 global_id = 0;
-                            is.read(reinterpret_cast<char*>(&global_id), sizeof(u32));
-                            is.read(reinterpret_cast<char*>(&chunk.id2block[global_id]), sizeof(u8));
-                        }
+                            is.read(reinterpret_cast<char*>(&chunk.block_ids_size), sizeof chunk.block_ids_size);
+                            is.read(reinterpret_cast<char*>(&chunk.block_ids), sizeof chunk.block_ids);
 
-                        u64 meta_size = 0;
-                        is.read(reinterpret_cast<char*>(&meta_size), sizeof(u64));
-                        for (auto j : range(meta_size)) {
-                            Pos3D<u8> pos = {};
+                            auto id2block_size = 0ub;
+                            is.read(reinterpret_cast<char*>(&id2block_size), sizeof id2block_size);
+                            chunk.id2block.reserve(id2block_size);
+                            for (auto j : std::views::iota(0ub, id2block_size)) {
+                                auto global_id = 0u;
+                                is.read(reinterpret_cast<char*>(&global_id), sizeof global_id);
+                                is.read(reinterpret_cast<char*>(&chunk.id2block[global_id]), sizeof chunk.id2block[global_id]);
+                            }
 
-                            is.read(reinterpret_cast<char*>(&pos.x), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.y), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.z), sizeof(u8));
+                            auto meta_size = 0uqw;
+                            is.read(reinterpret_cast<char*>(&meta_size), sizeof meta_size);
+                            for (auto j : std::views::iota(0uqw, meta_size)) {
+                                auto pos = Pos3D<u8>();
 
-                            auto& meta_storages = chunk.meta_ids[pos];
+                                is.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
+                                is.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
+                                is.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
 
-                            u64 meta_storages_size = 0;
-                            is.read(reinterpret_cast<char*>(&meta_storages_size), sizeof(u64));
-                            for (auto k : range(meta_storages_size)) {
-                                u32 key = 0;
-                                is.read(reinterpret_cast<char*>(&key), sizeof(u32));
+                                auto& meta_storages = chunk.meta_ids[pos];
 
-								auto& value = meta_storages[key];
+                                auto meta_storages_size = 0uqw;
+                                is.read(reinterpret_cast<char*>(&meta_storages_size), sizeof meta_storages_size);
+                                for (auto k : std::views::iota(0uqw, meta_storages_size)) {
+                                    auto key = 0u;
+                                    is.read(reinterpret_cast<char*>(&key), sizeof key);
 
-                                u64 data_size = len(value);
-                                is.read(reinterpret_cast<char*>(&data_size), sizeof(u64));
-                                is.read(reinterpret_cast<char*>(value.data()), data_size);
+                                    auto& value = meta_storages[key];
+
+                                    auto data_size = 0uqw;
+                                    is.read(reinterpret_cast<char*>(&data_size), sizeof data_size);
+                                    value.resize(data_size);
+                                    is.read(reinterpret_cast<char*>(value.data()), data_size);
+                                }
+                            }
+
+                            auto tag_size = 0uqw;
+                            is.read(reinterpret_cast<char*>(&tag_size), sizeof tag_size);
+                            for (auto j : std::views::iota(0uqw, tag_size)) {
+                                auto pos = Pos3D<u8>();
+
+                                is.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
+                                is.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
+                                is.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
+
+                                auto& tag_storages = chunk.tag_ids[pos];
+
+                                auto tag_storages_size = 0uqw;
+                                is.read(reinterpret_cast<char*>(&tag_storages_size), sizeof tag_storages_size);
+                                for (auto k : std::views::iota(0uqw, tag_storages_size)) {
+                                    u32 key = 0;
+                                    is.read(reinterpret_cast<char*>(&key), sizeof key);
+                                    tag_storages.insert(key);
+                                }
+                            }
+
+                            auto extended_block_size = 0uqw;
+                            is.read(reinterpret_cast<char*>(&extended_block_size), sizeof extended_block_size);
+
+                            for (auto j : std::views::iota(0uqw, extended_block_size)) {
+                                auto pos = Pos3D<u8>();
+
+                                is.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
+                                is.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
+                                is.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
+
+                                is.read(reinterpret_cast<char*>(&chunk.extended_block_id[pos]), sizeof chunk.extended_block_id[pos]);
+                            }
+
+                            is.read(reinterpret_cast<char*>(&chunk.chunk_version), sizeof chunk.chunk_version);
+
+                            chunk.generated.store(true, std::memory_order::release);
+                            chunk.dirty.store(true, std::memory_order::release);
+
+                            static constexpr auto offsets = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
+                            for (auto& o : offsets) {
+                                auto n = get_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
+                                if (n and n->generated.load(std::memory_order::acquire)) n->dirty.store(true);
                             }
                         }
 
-                        u64 tag_size = 0;
-                        is.read(reinterpret_cast<char*>(&tag_size), sizeof(u64));
-                        for (auto j : range(tag_size)) {
-                            Pos3D<u8> pos = {};
-
-                            is.read(reinterpret_cast<char*>(&pos.x), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.y), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.z), sizeof(u8));
-
-                            auto& tag_storages = chunk.tag_ids[pos];
-
-                            u64 tag_storages_size = 0;
-                            is.read(reinterpret_cast<char*>(&tag_storages_size), sizeof(u64));
-                            for (auto k : range(tag_storages_size)) {
-                                u32 key = 0;
-                                is.read(reinterpret_cast<char*>(&key), sizeof(u32));
-                                tag_storages.insert(key);
-                            }
-                        }
-
-                        u64 extended_block_size = 0;
-                        is.read(reinterpret_cast<char*>(&extended_block_size), sizeof(u64));
-
-                        for (auto j : range(extended_block_size)) {
-                            Pos3D<u8> pos;
-
-                            is.read(reinterpret_cast<char*>(&pos.x), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.y), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&pos.z), sizeof(u8));
-
-                            is.read(reinterpret_cast<char*>(&chunk.extended_block_id[pos]), sizeof(u32));
-                        }
-
-                        is.read(reinterpret_cast<char*>(&chunk.chunk_version), sizeof(u8));
-
-                        chunk.generated.store(true, std::memory_order_release);
-                        chunk.dirty.store(true, std::memory_order_release);
-
-                        Pos2D<i32> offsets[4] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
-                        for (auto& o : offsets) {
-                            auto n = get_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
-                            if (n and n.value().generated.load(std::memory_order_acquire)) n.value().dirty.store(true);
-                        }
-
-                        std::lock_guard lock(requested_chunks_mutex);
+                        auto const lock = std::lock_guard(requested_chunks_mutex);
                         requested_chunks.erase({ cx, cy });
                     }
                     else if (message.content == "Chunk not ready") {
-                        std::lock_guard lock(requested_chunks_mutex);
+                        auto const lock = std::lock_guard(requested_chunks_mutex);
                         requested_chunks.erase({ std::stoi(message.arguments[0]), std::stoi(message.arguments[1]) });
                     }
                     else if (message.content == "Players data") {
-                        std::stringstream is(message.arguments[0]);
+                        auto is = std::istringstream(message.arguments[0], std::ios::binary);
 
-                        u64 player_count = 0;
-                        is.read(reinterpret_cast<char*>(&player_count), sizeof(u64));
+                        auto player_count = 0uqw;
+                        is.read(reinterpret_cast<char*>(&player_count), sizeof player_count);
 
-                        for (auto i : range<u64>(player_count)) {
-                            u64 name_len = 0;
-                            Str name;
-                            PlayerData player_data;
+                        for (auto i : std::views::iota(0uqw, player_count)) {
+                            auto name_len = 0uqw;
+                            auto name = ""s;
+                            auto player_data = PlayerData();
 
-                            is.read(reinterpret_cast<char*>(&name_len), sizeof(u64));
+                            is.read(reinterpret_cast<char*>(&name_len), sizeof name_len);
                             name.resize(name_len);
+
                             is.read(reinterpret_cast<char*>(name.data()), name_len);
-                            is.read(reinterpret_cast<char*>(&player_data.hp), sizeof(u8));
-                            is.read(reinterpret_cast<char*>(&player_data.pos), sizeof(Pos3D<fsize>));
-                            is.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof(u32) * PlayerData::HOTBAR_SIZE);
+                            is.read(reinterpret_cast<char*>(&player_data.hp), sizeof player_data.hp);
+                            is.read(reinterpret_cast<char*>(&player_data.pos), sizeof player_data.pos);
+                            is.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof player_data.hotbar);
 
                             if (name == player_name) {
-                                Player* player = static_cast<Player*>(player_ptr);
+                                auto player = static_cast<Player*>(player_ptr);
                                 if (not player) continue;
 
-                                std::unique_lock lock(player_mutex);
+                                auto const lock = std::unique_lock(player_mutex);
                                 player->hp = player_data.hp;
-                                memcpy(&player->hotbar, &player_data.hotbar, sizeof(u32) * PlayerData::HOTBAR_SIZE);
+                                memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
                             }
                         }
                     }
-                    else if (message.content == "Chat response") call_deferred("emit_signal", "chat_output", message.arguments[0].c_str());
+                    else if (message.content == "Chat response") call_deferred("emit_signal", "chat_output", to_gstring(message.arguments[0]));
                 }
                 catch (std::exception const& e) {
-                    log<LogType::ERROR>("Error processing message: "f << message.content << " - " << e.what());
+                    log<LogType::ERROR>("Error processing message: {} - {}"f(message.content, e.what()));
                 }
 
                 std::this_thread::sleep_for(10ms);
@@ -661,21 +656,21 @@ namespace craftbuild {
         network_thread = std::jthread(worker);
     }
 
-    void Main::start_scheduler_thread() {
-        auto worker = [this]() {
+    auto Main::start_scheduler_thread() -> void {
+        auto worker = [this] {
             thread_registry::register_thread("Mesh");
             log<LogType::INFO>("Mesh thread started");
 
-            auto last_unload_time = std::chrono::high_resolution_clock::now();
-            while (running.load(std::memory_order_relaxed)) {
+            auto last_unload_time = std::chrono::steady_clock::now();
+            while (running.load(std::memory_order::relaxed)) {
                 submit_jobs();
 
-                if (auto now = std::chrono::high_resolution_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
+                if (auto now = std::chrono::steady_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
                     unload_distant_chunks();
                     last_unload_time = now;
                 }
 
-                std::unique_lock lock(loop_mutex);
+                auto lock = std::unique_lock(loop_mutex);
                 loop_cv.wait_for(lock, std::chrono::milliseconds(cpu_sleep_time));
             }
         };
@@ -683,19 +678,19 @@ namespace craftbuild {
         scheduler_thread = std::jthread(worker);
     }
 
-    void Main::submit_jobs() {
-        const i32 px = i32(std::floor(player_x.load() / Chunk::WIDTH));
-        const i32 pz = i32(std::floor(player_z.load() / Chunk::WIDTH));
+    auto Main::submit_jobs() -> void {
+        auto const px = i32(std::floor(player_x.load() / Chunk::WIDTH));
+        auto const pz = i32(std::floor(player_z.load() / Chunk::WIDTH));
 
-        auto get_chunk_server_or_not = +[](Main& self, Pos2D<i32> chunk_pos) {
-            Ptr<Chunk> chunk = self.server_ptr.value().get_chunk(chunk_pos.x, chunk_pos.y);
+        auto get_chunk_server_or_not = +[](Main& self, Pos2D<i32> const& chunk_pos) {
+            auto chunk = self.server_ptr->get_chunk(chunk_pos.x, chunk_pos.y);
             self.set_chunk(chunk, chunk_pos.x, chunk_pos.y);
             return chunk;
         };
 
         if (not server_ptr) {
-            get_chunk_server_or_not = +[](Main& self, Pos2D<i32> chunk_pos) {
-                std::lock_guard lock(self.requested_chunks_mutex);
+            get_chunk_server_or_not = +[](Main& self, Pos2D<i32> const& chunk_pos) {
+                auto const lock = std::lock_guard(self.requested_chunks_mutex);
                 if (not self.requested_chunks.contains({ chunk_pos.x, chunk_pos.y })) {
                     self.send_queue.store({ "Get chunk version", { std::to_string(chunk_pos.x), std::to_string(chunk_pos.y) } });
                     self.requested_chunks.insert({ chunk_pos.x, chunk_pos.y });
@@ -705,27 +700,27 @@ namespace craftbuild {
         }
 
         auto process_cell = [&](i32 x, i32 z) {
-            Pos2D<i32> chunk_pos{ px + x, pz + z };
-            Ptr<Chunk> chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
+            auto const chunk_pos = Pos2D(px + x, pz + z);
+            auto chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
 
             if (not chunk_ptr) return;
-            Chunk& chunk = chunk_ptr.value();
+            auto& chunk = *chunk_ptr;
 
             set_chunk(chunk_ptr, chunk_pos.x, chunk_pos.y);
 
-            if (not chunk.dirty.load(std::memory_order_acquire)) return;
+            if (not chunk.dirty.load(std::memory_order::acquire)) return;
 
             {
-                std::lock_guard lock(pending_jobs_mutex);
+                auto const lock = std::lock_guard(pending_jobs_mutex);
                 if (pending_mesh_jobs.contains(chunk_pos)) return;
                 pending_mesh_jobs.insert(chunk_pos);
             }
 
-            mesh_pool.enqueue([this, chunk_ptr]() {
-                auto& chunk = chunk_ptr.value();
+            mesh_pool.enqueue([this, chunk_ptr](usize i) {
+                auto& chunk = *chunk_ptr;
 
-                if (running.load(std::memory_order_relaxed)) {
-                    Ptr<Chunk> neighbors[4] = {
+                if (running.load(std::memory_order::relaxed)) {
+                    auto neighbors = std::array{
                         get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
                         get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
                         get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
@@ -734,39 +729,42 @@ namespace craftbuild {
 
                     chunk.generate_mesh(ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y), neighbors);
 
-                    std::lock_guard lock(ready_chunks_queue_mutex);
-                    ready_chunks_queue.append(chunk.chunk_pos);
+                    auto const lock = std::lock_guard(ready_chunk_queues_mutexes[i]);
+                    ready_chunk_queues[i].push_back(chunk.chunk_pos);
                 }
 
-                std::lock_guard lock(pending_jobs_mutex);
-                pending_mesh_jobs.erase(chunk.chunk_pos);
+                {
+                    auto const lock = std::lock_guard(pending_jobs_mutex);
+                    pending_mesh_jobs.erase(chunk.chunk_pos);
+                }
+
                 std::this_thread::sleep_for(10ms);
             });
         };
 
         process_cell(0, 0);
 
-        for (auto r : range<i32>(1, render_distance + 1)) {
-            for (auto x : range<i32>(-r, r + 1)) {
+        for (auto r : std::views::iota(1, render_distance + 1)) {
+            for (auto x : std::views::iota(-r, r + 1)) {
                 process_cell(x, -r);
                 process_cell(x, r);
             }
-            for (auto z : range<i32>(-r + 1, r)) {
+            for (auto z : std::views::iota(-r + 1, r)) {
                 process_cell(-r, z);
                 process_cell(r, z);
             }
         }
     }
 
-    void Main::create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) {
+    auto Main::create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
         if (not chunk_render.mesh_instances[0]) return;
 
-        Ref<ArrayMesh> mesh = chunk_render.mesh_instances[0]->get_mesh();
+        auto mesh = chunk_render.mesh_instances[0]->get_mesh();
         if (mesh.is_null() or mesh->get_surface_count() == 0) return;
         if (collision_faces.size() == 0) return;
 
         if (collision_faces.size() % 3 != 0) {
-            log<LogType::ERROR>("Invalid faces size for collision: "f << collision_faces.size());
+            log<LogType::ERROR>("Invalid faces size for collision: {}"f(collision_faces.size()));
             return;
         }
 
@@ -780,16 +778,16 @@ namespace craftbuild {
             chunk_render.collision_body->add_child(chunk_render.collision_shape);
         }
 
-        Ref<ConcavePolygonShape3D> concave;
+        auto concave = Ref<ConcavePolygonShape3D>();
         concave.instantiate();
         concave->set_faces(collision_faces);
 
         chunk_render.collision_shape->set_shape(concave);
     }
 
-    void Main::update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) {
+    auto Main::update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
         if (not chunk_render.mesh_instances[submesh_idx]) {
-            MeshInstance3D* mi = memnew(MeshInstance3D);
+            auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
             mi->set_material_override(world_material);
             add_child(mi);
@@ -799,22 +797,24 @@ namespace craftbuild {
         chunk_render.mesh_instances[submesh_idx]->set_mesh(mesh);
     }
 
-    void Main::unload_distant_chunks() {
-        const i32 p_cx = i32(player_x.load() / Chunk::WIDTH);
-        const i32 p_cy = i32(player_z.load() / Chunk::WIDTH);
-        const i32 unload_dist = render_distance + 4;
+    auto Main::unload_distant_chunks() -> void {
+        auto const p_cx = i32(player_x.load() / Chunk::WIDTH);
+        auto const p_cy = i32(player_z.load() / Chunk::WIDTH);
+        auto const unload_dist = render_distance + 4;
 
-        i32 removed = 0;
+        auto removed = 0;
         {
-            std::unique_lock lock(chunks_mutex);
-            for (auto it = chunks.begin(); it != chunks.end();) {
+            auto const lock = std::unique_lock(chunks_mutex);
+            auto it = chunks.begin();
+
+            while (it != chunks.end()) {
                 auto& [chunk_pos, chunk_pair] = *it;
 
-                i32 dx = std::abs(chunk_pos.x - p_cx);
-                i32 dz = std::abs(chunk_pos.y - p_cy);
+                auto const dx = std::abs(chunk_pos.x - p_cx);
+                auto const dz = std::abs(chunk_pos.y - p_cy);
 
                 if (dx > unload_dist or dz > unload_dist) {
-                    chunk_pair.second.clear();
+                    std::get<1>(chunk_pair).clear();
                     it = chunks.erase(it);
                     ++removed;
                 }
@@ -822,173 +822,178 @@ namespace craftbuild {
             }
         }
 
-        if (removed) log<LogType::VERBOSE>("Queued unload for "f << removed << " chunks");
+        if (removed) log<LogType::VERBOSE>("Queued unload for {} chunks"f(removed));
     }
 
-    Ptr<Chunk> Main::get_chunk(i32 cx, i32 cy) {
-        Pos2D<i32> cpos(cx, cy);
+    auto Main::get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk> {
+        auto const cpos = Pos2D(cx, cy);
 
-        std::shared_lock lock(chunks_mutex);
+        auto const lock = std::shared_lock(chunks_mutex);
         auto it = chunks.find(cpos);
 
         if (it == chunks.end()) return nullptr;
-        return it->second.first;
+        return std::get<0>(it->second);
     }
 
-    Ptr<Chunk> Main::get_or_create_chunk(i32 cx, i32 cy) {
-        Pos2D<i32> chunk_pos{ cx, cy };
+    auto Main::get_or_create_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk> {
+        auto const chunk_pos = Pos2D(cx, cy);
         {
-            std::shared_lock lock(chunks_mutex);
+            auto const lock = std::shared_lock(chunks_mutex);
             auto it = chunks.find(chunk_pos);
-            if (it != chunks.end()) return it->second.first;
+            if (it != chunks.end()) return std::get<0>(it->second);
         }
 
-        std::unique_lock lock(chunks_mutex);
+        auto const lock = std::unique_lock(chunks_mutex);
 
-        Ptr<Chunk> chunk = new Obj<Chunk>();
-        chunk.value().chunk_pos = chunk_pos;
-        chunks[chunk_pos].first.swap(chunk);
+        auto chunk_ptr = std::make_shared<Chunk>();
+        chunk_ptr->chunk_pos = chunk_pos;
 
-        return chunks[chunk_pos].first;
+        auto& chunk = std::get<0>(chunks[chunk_pos]);
+        chunk.swap(chunk);
+
+        return chunk;
     }
 
-    ChunkRender& Main::ref_mesh(i32 cx, i32 cy) {
-        Pos2D<i32> cpos(cx, cy);
+    auto Main::ref_mesh(i32 cx, i32 cy) -> ChunkRender& {
+        auto const cpos = Pos2D(cx, cy);
 
         std::unique_lock lock(chunks_mutex);
-        return chunks[cpos].second;
+        return std::get<1>(chunks[cpos]);
     }
     
-    u32 Main::get_global_block_id(i32 wx, i32 wy, i32 wz) {
+    auto Main::get_global_block_id(i32 wx, i32 wy, i32 wz) -> u32 {
         if (wy < 0 or wy >= Chunk::HEIGHT) return block_registry::get_id("Air");
 
-        i32 cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
-        i32 cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
-        Pos2D<i32> cpos(cx, cy);
+        auto const cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
+        auto const cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
+        auto const cpos = Pos2D(cx, cy);
 
-        Ptr<Chunk> chunk = get_chunk(cx, cy);
+        auto chunk = get_chunk(cx, cy);
         if (not chunk) return block_registry::get_id("Air");
 
-        i32 lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
-        i32 lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
+        auto const lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
+        auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
-        return chunk.value().get_block({ u8(lx), u8(wy), u8(lz) });
+        return chunk->get_block({ u8(lx), u8(wy), u8(lz) });
     }
 
-    void Main::set_chunk(Ptr<Chunk>& chunk, i32 cx, i32 cy) {
-        Pos2D<i32> cpos(cx, cy);
+    auto Main::set_chunk(std::shared_ptr<Chunk>& chunk, i32 cx, i32 cy) -> void {
+        auto const cpos = Pos2D(cx, cy);
 
-        std::unique_lock lock(chunks_mutex);
-		chunks[cpos].first = chunk;
+        auto const lock = std::unique_lock(chunks_mutex);
+		std::get<0>(chunks[cpos]) = chunk;
     }
 
-    void Main::set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) {
+    auto Main::set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void {
         if (wy < 0 or wy >= Chunk::HEIGHT) return;
-        if (not server_ptr) send_queue.store({ "Set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
+        if (not server_ptr) send_queue.store({ "std::unordered_set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
         
-        i32 cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
-        i32 cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
-        Pos2D<i32> cpos(cx, cy);
+        auto const cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
+        auto const cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
+        auto const cpos = Pos2D(cx, cy);
 
-        Ptr<Chunk> chunk = get_chunk(cx, cy);
+        auto chunk = get_chunk(cx, cy);
         if (not chunk) return;
 
-        i32 lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
-        i32 lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
+        auto const lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
+        auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
-        chunk.value().set_block({ u8(lx), u8(wy), u8(lz) }, block_id);
+        chunk->set_block({ u8(lx), u8(wy), u8(lz) }, block_id);
     }
 
-    void Main::save_userdata(char const* path) {
-        String real_path = ProjectSettings::get_singleton()->globalize_path(path);
-        std::string std_path = real_path.utf8().get_data();
+    auto Main::save_userdata(std::string_view path) -> void {
+        auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
+        auto const std_path = std::string(real_path.utf8());
 
         // Tạo thư mục
         std::filesystem::create_directories(std::filesystem::path(std_path).parent_path());
 
-        std::ofstream ofs(std_path, std::ios::binary);
+        auto ofs = std::ofstream(std_path, std::ios::binary);
         if (not ofs.is_open()) {
-            log<LogType::ERROR>("Cannot open save file: "f << std_path);
+            log<LogType::ERROR>("Cannot open save file: {}"f(std_path));
             return;
         }
 
-        std::shared_lock lock(player_mutex);
-        Player* player = static_cast<Player*>(player_ptr);
+        auto const lock = std::shared_lock(player_mutex);
+        auto player = static_cast<Player*>(player_ptr);
         if (not player) return;
 
-        ofs.write(reinterpret_cast<char const*>(&full_screen), sizeof(bool));
-        ofs.write(reinterpret_cast<char const*>(&player->sensitivity), sizeof(f32));
-        ofs.write(reinterpret_cast<char const*>(&player->mouse_pitch), sizeof(f32));
-        ofs.write(reinterpret_cast<char const*>(&render_distance), sizeof(i32));
+        ofs.write(reinterpret_cast<char const*>(&full_screen), sizeof full_screen);
+        ofs.write(reinterpret_cast<char const*>(&player->sensitivity), sizeof player->sensitivity);
+        ofs.write(reinterpret_cast<char const*>(&player->mouse_pitch), sizeof player->mouse_pitch);
+        ofs.write(reinterpret_cast<char const*>(&render_distance), sizeof render_distance);
     }
 
-    bool Main::load_userdata(char const* path) {
-        String real_path = ProjectSettings::get_singleton()->globalize_path(path);
-        std::string std_path = real_path.utf8().get_data();
+    auto Main::load_userdata(std::string_view path) -> bool {
+        auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
+        auto const std_path = std::string(real_path.utf8());
 
-        std::ifstream ifs(std_path, std::ios::binary);
+        auto ifs = std::ifstream(std_path, std::ios::binary);
         if (not ifs.is_open()) return false;
 
         {
-            std::shared_lock lock(player_mutex);
-            Player* player = static_cast<Player*>(player_ptr);
+            auto const lock = std::shared_lock(player_mutex);
+            auto player = static_cast<Player*>(player_ptr);
             if (not player) return false;
 
-            ifs.read(reinterpret_cast<char*>(&full_screen), sizeof(bool));
-            ifs.read(reinterpret_cast<char*>(&player->sensitivity), sizeof(f32));
-            ifs.read(reinterpret_cast<char*>(&player->mouse_pitch), sizeof(f32));
-            ifs.read(reinterpret_cast<char*>(&render_distance), sizeof(i32));
+            ifs.read(reinterpret_cast<char*>(&full_screen), sizeof full_screen);
+            ifs.read(reinterpret_cast<char*>(&player->sensitivity), sizeof player->sensitivity);
+            ifs.read(reinterpret_cast<char*>(&player->mouse_pitch), sizeof player->mouse_pitch);
+            ifs.read(reinterpret_cast<char*>(&render_distance), sizeof render_distance);
         }
 
 		log<LogType::INFO>("Userdata loaded");
         return true;
     }
 
-    void Main::pause() {
-        Input* input = Input::get_singleton();
+    auto Main::pause() -> void {
+        auto input = Input::get_singleton();
         input->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-        pausing.store(true, std::memory_order_relaxed);
+        pausing.store(true, std::memory_order::relaxed);
     }
-    void Main::resume() {
-        Input* input = Input::get_singleton();
+    auto Main::resume() -> void {
+        auto input = Input::get_singleton();
         input->set_mouse_mode(Input::MOUSE_MODE_CAPTURED);
-        pausing.store(false, std::memory_order_relaxed);
+        pausing.store(false, std::memory_order::relaxed);
     }
 
-    void Main::start_chat() {
-        Input* input = Input::get_singleton();
+    auto Main::start_chat() -> void {
+        auto input = Input::get_singleton();
         input->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-        chatting.store(true, std::memory_order_relaxed);
+        chatting.store(true, std::memory_order::relaxed);
     }
 
-    void Main::chat(String const msg) {
+    auto Main::chat(String const msg) -> void {
         if (not server_ptr) send_queue.store({ "Chat", { std::string(msg.utf8()) } });
         else {
-            Str output = server_ptr.value().chat(std::string(msg.utf8()));
-			emit_signal("chat_output", output.std_str().c_str());
+            auto const output = server_ptr->chat(std::string(msg.utf8()));
+			emit_signal("chat_output", to_gstring(output));
         }
-        Input* input = Input::get_singleton();
+
+        auto input = Input::get_singleton();
         input->set_mouse_mode(Input::MOUSE_MODE_CAPTURED);
-        chatting.store(false, std::memory_order_relaxed);
+        chatting.store(false, std::memory_order::relaxed);
     }
 
-	Vector3 Main::get_player_position() {
-        return { player_x.load(std::memory_order_relaxed), player_y.load(std::memory_order_relaxed), player_z.load(std::memory_order_relaxed) };
+	auto Main::get_player_position() -> Vector3 {
+        return { player_x.load(std::memory_order::relaxed), player_y.load(std::memory_order::relaxed), player_z.load(std::memory_order::relaxed) };
 	}
 
     void Main::set_seed_and_world_name(i32 seed, const String name) {
-        if (not server_ptr) send_queue.store({ "Set seed and world name", { std::to_string(seed), std::string(name.utf8()) } });
-        else server_ptr.value().set_seed_and_world_name(seed, std::string(name.utf8()));
+        if (not server_ptr) send_queue.store({ "std::unordered_set seed and world name", { std::to_string(seed), std::string(name.utf8()) } });
+        else server_ptr->set_seed_and_world_name(seed, std::string(name.utf8()));
     }
 
     void Main::set_render_distance(i32 rd) {
-        if (not server_ptr) send_queue.store({ "Set render distance", { std::to_string(rd) } });
-        else server_ptr.value().set_render_distance(rd);
+        if (not server_ptr) send_queue.store({ "std::unordered_set render distance", { std::to_string(rd) } });
+        else server_ptr->set_render_distance(rd);
+
+        if (auto sky = get_node<CraftSky>("CraftSky")) sky->reset_fog_distance();
     }
 
     void Main::set_cpu_sleep_time(i32 stc) {
-        if (not server_ptr) send_queue.store({ "Set sleep time CPU", { std::to_string(stc) } });
-        else server_ptr.value().set_cpu_sleep_time(stc);
+        if (not server_ptr) send_queue.store({ "std::unordered_set sleep time CPU", { std::to_string(stc) } });
+        else server_ptr->set_cpu_sleep_time(stc);
     }
 
     void Main::set_server_socket(String ip, i32 port) {
@@ -998,8 +1003,8 @@ namespace craftbuild {
     void Main::_bind_methods() {
         ADD_SIGNAL(MethodInfo("chat_output", PropertyInfo(Variant::STRING, "line")));
         ClassDB::bind_method(D_METHOD("init"), &Main::_ready);
-        ClassDB::bind_method(D_METHOD("singleplayer"), &Main::init_singleplayer);
-        ClassDB::bind_method(D_METHOD("multiplayer"), &Main::init_multiplayer);
+        ClassDB::bind_method(D_METHOD("init_singleplayer"), &Main::init_singleplayer);
+        ClassDB::bind_method(D_METHOD("init_multiplayer"), &Main::init_multiplayer);
         ClassDB::bind_method(D_METHOD("process"), &Main::_process);
         ClassDB::bind_method(D_METHOD("pause_game"), &Main::pause);
         ClassDB::bind_method(D_METHOD("resume_game"), &Main::resume);

@@ -14,37 +14,39 @@ module game.texture.asset_loader;
 
 namespace craftbuild {
     namespace asset_loader {
-        Ref<Texture2D> load_block_texture(char const* path_suffix, const FaceCount face_count) {
-            if (not path_suffix or std::strlen(path_suffix) == 0) return Ref<Texture2D>();
+        auto load_block_texture(std::string_view path_suffix, FaceCount face_count) -> Ref<Texture2D> {
+            if (path_suffix.empty()) return Ref<Texture2D>();
 
-            String full_path = base_path.std_str().c_str();
+            auto full_path = std::string(base_path);
 
-            if (face_count == FaceCount::ONE)        full_path += "1f/";
-            else if (face_count == FaceCount::THREE) full_path += "3f/";
-            else if (face_count == FaceCount::SIX)   full_path += "6f/";
+            switch (face_count) {
+            case FaceCount::ONE:   full_path += "1f/"; break;
+            case FaceCount::THREE: full_path += "3f/"; break;
+            case FaceCount::SIX:   full_path += "6f/"; break;
+            }
 
             full_path += path_suffix;
 
-            Ref<Texture2D> tex = ResourceLoader::get_singleton()->load(full_path);
+            auto tex = ResourceLoader::get_singleton()->load(to_gstring(full_path));
             if (tex.is_valid()) {
-                log<LogType::VERBOSE>("Loaded: \""f << full_path.utf8() << "\"");
+                log<LogType::VERBOSE>("Loaded: \"{}\""f(full_path));
                 return tex;
             }
-            else log<LogType::ERROR>("Failed to load: \""f << full_path.utf8() << "\"");
+            else log<LogType::ERROR>("Failed to load: \"{}\""f(full_path));
             return Ref<Texture2D>();
         }
 
-        Ref<PackedScene> load_block_model(char const* path_suffix) {
-            if (not path_suffix or std::strlen(path_suffix) == 0) return Ref<PackedScene>();
+        auto load_block_model(std::string_view path_suffix) -> Ref<PackedScene> {
+            if (path_suffix.empty()) return Ref<PackedScene>();
 
-            String full_path = Str(""f << base_path << "dynamic/" << path_suffix).std_str().c_str();
+            auto const full_path = "{}dynamic/{}"f(base_path, path_suffix);
 
-            Ref<PackedScene> model = ResourceLoader::get_singleton()->load(full_path);
+            auto model = ResourceLoader::get_singleton()->load(to_gstring(full_path));
             if (model.is_valid()) {
-                log<LogType::VERBOSE>("Loaded: \""f << full_path.utf8() << "\"");
+                log<LogType::VERBOSE>("Loaded: \"{}\""f(full_path));
                 return model;
             }
-            else log<LogType::ERROR>("Failed to load: \""f << full_path.utf8() << "\"");
+            else log<LogType::ERROR>("Failed to load: \"{}\""f(full_path));
 
             return Ref<PackedScene>();
         }

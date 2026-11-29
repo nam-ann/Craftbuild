@@ -1,20 +1,19 @@
 export module game.player.player_data;
 
 import misc.pos;
-import misc.str;
-import misc.list;
-import misc.dict;
+import misc.string;
 import misc.number;
+import game.core;
 
 export namespace craftbuild {
     struct PlayerData final {
-        Str name;
+        std::string name;
         Pos3D<fsize> pos;
 
-        inline static constexpr u8 HOTBAR_SIZE = 9;
-        u32 hotbar[HOTBAR_SIZE] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        inline static constexpr auto HOTBAR_SIZE = 9ub;
+        std::array<u32, HOTBAR_SIZE> hotbar = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
         u8 selected_slot = 0;
-        Dict<Str, i32> inventory;
+        std::unordered_map<std::string, i32> inventory;
         i8 hp = 20;
     };
 }

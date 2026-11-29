@@ -15,15 +15,12 @@ export module game.world.chunk;
 
 import std;
 
-import misc.gc;
 import misc.pos;
-import misc.ptr;
-import misc.str;
-import misc.set;
-import misc.dict;
-import misc.list;
-import misc.range;
+import misc.raii;
+import misc.string;
 import misc.number;
+import misc.multi_array;
+import game.core;
 import game.block;
 import game.logger;
 import game.world.cave;
@@ -40,46 +37,46 @@ export namespace craftbuild {
     };
 
     struct MeshData final {
-        List<Pos3D<fsize>> vertices;
-        List<Pos3D<fsize>> normals;
-        List<i32> indices;
-        List<Pos2D<fsize>> uvs;
-        List<Pos2D<fsize>> uvs_layer;
-        List<Pos3D<fsize>> collision_faces;
-        List<ComplexBlockInstance> complex_instance;
+        std::vector<Pos3D<fsize>> vertices;
+        std::vector<Pos3D<fsize>> normals;
+        std::vector<i32> indices;
+        std::vector<Pos2D<fsize>> uvs;
+        std::vector<Pos2D<fsize>> uvs_layer;
+        std::vector<Pos3D<fsize>> collision_faces;
+        std::vector<ComplexBlockInstance> complex_instance;
     };
 
     class MeshesData final {
-        MeshData sub[4];
+        std::array<MeshData, 4> sub;
 
     public:
-		auto& operator[](u8 idx) { return sub[idx]; }
+		auto operator[](u8 idx) -> MeshData& { return sub[idx]; }
     };
 
     class FaceMask final {
-        u32 value = 0;
+        u32 value = 0udw;
 
     public:
-        static constexpr u32 BACK_FACE_BIT = 0x80000000u;
+        static constexpr auto BACK_FACE_BIT = 0x80000000udw;
 
         constexpr FaceMask();
         constexpr FaceMask(i32 layer, bool back_face);
 
-        i32 layer() const;
-        bool back_face() const;
+        auto layer() const -> i32;
+        auto back_face() const -> bool;
 
-        bool operator==(FaceMask const& other) const;
+        auto operator==(FaceMask const& other) const -> bool;
     };
 
     struct ChunkRender final {
-        MeshInstance3D* mesh_instances[4] = {};
+        std::array<MeshInstance3D*, 4> mesh_instances = {};
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
 
         MultiMeshInstance3D* multi_mesh_instance = nullptr;
         StaticBody3D* dynamic_body = nullptr;
 
-        Ptr<MeshesData> pending_meshes_data = nullptr;
+        std::unique_ptr<MeshesData> pending_meshes_data = nullptr;
         mutable std::shared_mutex mesh_mutex;
 
         ~ChunkRender() noexcept;
@@ -88,18 +85,18 @@ export namespace craftbuild {
 
     class Chunk final {
     public:
-        inline static constexpr u8 WIDTH  = 16;
-        inline static constexpr u8 HEIGHT = 255;
+        inline static constexpr auto WIDTH  = 16ub;
+        inline static constexpr auto HEIGHT = 255ub;
 
-        u32 block_ids[256];
-        u8 block_ids_size = 0;
+        std::array<u32, 256> block_ids;
+        u8 block_ids_size = 0ub;
 
-        Dict<u32, u8> id2block;
+        std::unordered_map<u32, u8> id2block;
 
-        Dict<Pos3D<u8>, Set<u32>> tag_ids;
-        Dict<Pos3D<u8>, Dict<u32, Str>> meta_ids;
-        Dict<Pos3D<u8>, u32> extended_block_id;
-        u8 blocks[WIDTH][HEIGHT][WIDTH] = {};
+        std::unordered_map<Pos3D<u8>, std::unordered_set<u32>> tag_ids;
+        std::unordered_map<Pos3D<u8>, std::unordered_map<u32, std::string>> meta_ids;
+        std::unordered_map<Pos3D<u8>, u32> extended_block_id;
+        multi_array<u8, WIDTH, HEIGHT, WIDTH> blocks = {};
 
         Pos2D<i32> chunk_pos;
         TrapezoidHeight height_provider{ VerticalAnchor::absolute(18), VerticalAnchor::absolute(38), 8 };
@@ -107,36 +104,36 @@ export namespace craftbuild {
         std::atomic<bool> dirty = true;
         mutable std::shared_mutex data_mutex;
 
-        u8 chunk_version = 0;
+        u8 chunk_version = 0ub;
 
-        void clear();
+        auto clear() -> void;
 
-        static u32 column_seed(i32 seed, i32 x, i32 z);
-        static f32 smoothstep(f32 value);
-        static Biome lerp_biome(Biome const& a, Biome const& b, f32 t);
-        static Biome select_biome_at(i32 wx, i32 wz, Ref<FastNoiseLite> noise, usize biome_count);
-        static Biome get_blended_biome(i32 wx, i32 wz, Ref<FastNoiseLite> noise, usize biome_count);
+        static auto column_seed(i32 seed, i32 x, i32 z) -> u32;
+        static auto smoothstep(f32 value) -> f32;
+        static auto lerp_biome(Biome const& a, Biome const& b, f32 t) -> Biome;
+        static auto select_biome_at(i32 wx, i32 wz, Ref<FastNoiseLite> noise, usize biome_count) -> Biome;
+        static auto get_blended_biome(i32 wx, i32 wz, Ref<FastNoiseLite> noise, usize biome_count) -> Biome;
 
-        void set_block(Pos3D<u8> const& pos, Str const& block);
-        void set_block(Pos3D<u8> const& pos, u32 block_id);
+        auto set_block(Pos3D<u8> const& pos, std::string_view block) -> void;
+        auto set_block(Pos3D<u8> const& pos, u32 block_id) -> void;
 
-        void tag_block(Pos3D<u8> const& pos, Str const& tag);
-        void tag_block(Pos3D<u8> const& pos, u32 tag_id);
+        auto tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void;
+        auto tag_block(Pos3D<u8> const& pos, u32 tag_id) -> void;
 
-        void set_block_metadata(Pos3D<u8> const& pos, Str const& meta, Str const& meta_data = "");
-        void set_block_metadata(Pos3D<u8> const& pos, u32 meta_id, Str const& meta_data = "");
+        auto set_block_metadata(Pos3D<u8> const& pos, std::string_view meta, std::string_view meta_data = "") -> void;
+        auto set_block_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data = "") -> void;
 
-        bool has_tag(Pos3D<u8> const& pos, Str const& tag) const;
-        bool has_tag(Pos3D<u8> const& pos, u32 tag_id) const;
+        auto has_tag(Pos3D<u8> const& pos, std::string_view tag) const -> bool;
+        auto has_tag(Pos3D<u8> const& pos, u32 tag_id) const -> bool;
 
-        bool has_metadata(Pos3D<u8> const& pos, Str const& meta, Str const& meta_data = "") const;
-        bool has_metadata(Pos3D<u8> const& pos, u32 meta_id, Str const& meta_data = "") const;
+        auto has_metadata(Pos3D<u8> const& pos, std::string_view meta, std::string_view meta_data = "") const -> bool;
+        auto has_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data = "") const -> bool;
 
-        u32 get_block(Pos3D<u8> const& pos) const;
-        Set<u32> const* get_tag(Pos3D<u8> const& pos) const;
-        Dict<u32, Str> const* get_metadata(Pos3D<u8> const& pos) const;
+        auto get_block(Pos3D<u8> const& pos) const -> u32;
+        auto get_tag(Pos3D<u8> const& pos) const -> std::unordered_set<u32> const*;
+        auto get_metadata(Pos3D<u8> const& pos) const -> std::unordered_map<u32, std::string> const*;
 
-        void generate_terrain(i32 seed, Ref<FastNoiseLite> noise);
-        void generate_mesh(ChunkRender& mesh, Ptr<Chunk> neighbors[4]);
+        auto generate_terrain(i32 seed, Ref<FastNoiseLite> noise) -> void;
+        auto generate_mesh(ChunkRender& mesh, std::array<std::shared_ptr<Chunk>, 4> neighbors) -> void;
     };
 }

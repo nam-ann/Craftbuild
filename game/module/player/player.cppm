@@ -15,12 +15,8 @@ export module game.player;
 import std;
 
 import misc.pos;
-import misc.ptr;
-import misc.str;
-import misc.dict;
-import misc.range;
+import misc.string;
 import misc.number;
-import misc.format;
 import game.core;
 import game.block;
 import game.logger;
@@ -37,9 +33,9 @@ export namespace craftbuild {
 
     public:
         // Movement
-        fsize speed = 4.0f;
-        fsize gravity = 24.0f;
-        fsize jump_velocity = 8.0f;
+        fsize speed = 4.0fz;
+        fsize gravity = 24.0fz;
+        fsize jump_velocity = 8.0fz;
         bool is_grounded = false;
         bool can_fly = false;
         bool jump_was_pressed = false;
@@ -52,10 +48,10 @@ export namespace craftbuild {
         f32 mouse_pitch = 0.0f;
         
         // Gameplay
-        inline static constexpr u8 HOTBAR_SIZE = 9;
-        u32 hotbar[HOTBAR_SIZE] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        inline static constexpr auto HOTBAR_SIZE = 9ub;
+        std::array<u32, HOTBAR_SIZE> hotbar = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
         u8 selected_slot = 0;
-        Dict<Str, i32> inventory;
+        std::unordered_map<std::string, i32> inventory;
         i8 hp = 20;
 
         // World
@@ -63,25 +59,24 @@ export namespace craftbuild {
         Dictionary hit;
         MeshInstance3D* selection_box;
 
-    protected:
-        static void _bind_methods();
-
     public:
-        void _ready() override;
-        void _process(f64 delta) override;
-        void _physics_process(f64 delta) override;
-        void _input(Ref<InputEvent> const& event) override;
+        auto _ready() -> void override;
+        auto _process(f64 delta) -> void override;
+        auto _physics_process(f64 delta) -> void override;
+        auto _input(Ref<InputEvent> const& event) -> void override;
 
-        bool would_collide_with_player(Pos3D<i32> const& block_pos) const;
-        Ref<ShaderMaterial> create_selection_box_material();
-        Dictionary raycast_block(fsize max_distance = 5.0f);
-        Face get_face(Pos3D<fsize> n);
+        auto would_collide_with_player(Pos3D<i32> const& block_pos) const -> bool;
+        auto create_selection_box_material() -> Ref<ShaderMaterial>;
+        auto raycast_block(fsize max_distance = 5.0f) -> Dictionary;
+        auto get_face(Pos3D<fsize> const& n) -> Face;
 
-        void cycle_hotbar(i32 dir);
-        void select_slot(i32 slot);
-        u32 get_selected_block_id() const;
+        auto cycle_hotbar(i16 dir) -> void;
+        auto select_slot(u8 slot) -> void;
+        auto get_selected_block_id() const -> u32;
 
-        void save_data(std::ostream& os);
-        void load_data(std::istream& is);
+        auto save_data(std::ostream& os) -> void;
+        auto load_data(std::istream& is) -> void;
+
+        static auto _bind_methods() -> void;
     };
 }

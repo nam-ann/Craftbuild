@@ -116,9 +116,10 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;CRAFTBUILD_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp23</LanguageStandard>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <Optimization>MaxSpeed</Optimization>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -176,9 +177,6 @@
     <ClCompile Include="game\module\world\cave.cppm" />
     <ClCompile Include="game\source\thread.cpp" />
     <ClCompile Include="game\source\world\world.cpp" />
-    <ClCompile Include="misc\gc.cppm" />
-    <ClCompile Include="misc\list.cppm" />
-    <ClCompile Include="misc\pos.cppm" />
     <ClCompile Include="game\module\environment.cppm" />
     <ClCompile Include="game\module\texture\atlas_texture.cppm">
       <FileType>Document</FileType>
@@ -208,17 +206,9 @@
     <ClCompile Include="game\module\world\biome.cppm" />
     <ClCompile Include="game\module\world\chunk.cppm" />
     <ClCompile Include="game\module\world\terrain.cppm" />
-    <ClCompile Include="misc\dict.cppm" />
-    <ClCompile Include="misc\format.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Include="misc\hasher.cppm" />
-    <ClCompile Include="misc\ptr.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Include="misc\range.cppm" />
-    <ClCompile Include="misc\set.cppm" />
-    <ClCompile Include="misc\str.cppm" />
+    <ClCompile Include="misc\multi_array.cppm" />
+    <ClCompile Include="misc\pos.cppm" />
+    <ClCompile Include="misc\raii.cppm" />
     <ClCompile Include="misc\number.cppm" />
     <ClCompile Include="game\source\block\block.cpp" />
     <ClCompile Include="game\source\texture\asset_loader.cpp" />
@@ -227,6 +217,7 @@
     <ClCompile Include="game\source\world\cave.cpp" />
     <ClCompile Include="game\source\world\chunk.cpp" />
     <ClCompile Include="game\source\world\terrain.cpp" />
+    <ClCompile Include="misc\string.cppm" />
     <ClInclude Include="defs.hpp" />
   </ItemGroup>
   <ItemGroup>

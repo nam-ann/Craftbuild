@@ -33,24 +33,24 @@ import game.main;
 import game.player.skin_manager;
 
 namespace craftbuild {
-    void Player::_ready() {
+    auto Player::_ready() -> void {
         // Camera
         camera = get_node<Camera3D>("Camera");
         camera->set_position(Vector3(0, 1.8f, 0));
 
         // Model
-        auto* model = get_node<MeshInstance3D>("Mesh");
+        auto model = get_node<MeshInstance3D>("Mesh");
 
-        Ref<BoxMesh> box = memnew(BoxMesh);
+        auto box = memnew(BoxMesh);
         box->set_size(Vector3(0.6f, 2.0f, 0.3f));
 
         model->set_mesh(box);
         model->set_position(Vector3(0, 1.0f, 0));
 
         // Collision
-        auto* collision = get_node<CollisionShape3D>("Shape");
+        auto collision = get_node<CollisionShape3D>("Shape");
 
-        Ref<CapsuleShape3D> capsule = memnew(CapsuleShape3D);
+        auto capsule = memnew(CapsuleShape3D);
         capsule->set_radius(0.3f);
         capsule->set_height(1.8f);
 
@@ -59,10 +59,10 @@ namespace craftbuild {
 
         // Selection box
         selection_box = memnew(MeshInstance3D);
-        selection_box->set_scale(Vector3(1.001f, 1.001f, 1.001f));
+        selection_box->set_scale(Pos3D(1.001f, 1.001f, 1.001f));
 
-        Ref<BoxMesh> selection_mesh = memnew(BoxMesh);
-        selection_mesh->set_size(Vector3(1.001f, 1.001f, 1.001f));
+        auto selection_mesh = memnew(BoxMesh);
+        selection_mesh->set_size(Pos3D(1.001f, 1.001f, 1.001f));
 
         selection_box->set_mesh(selection_mesh);
         selection_box->set_material_override(create_selection_box_material());
@@ -76,8 +76,8 @@ namespace craftbuild {
         log<LogType::INFO>("Player initialized");
     }
 
-    void Player::_process(f64 delta) {
-        Main* world = static_cast<Main*>(world_ptr);
+    auto Player::_process(f64 delta) -> void {
+        auto world = static_cast<Main*>(world_ptr);
         if (not world) return;
         if (world->pausing.load(std::memory_order_relaxed)) return;
 
@@ -88,58 +88,59 @@ namespace craftbuild {
         }
         if (selection_box->get_parent() != world) world->add_child(selection_box);
 
-        Vector3 const hit_pos = hit["position"];
-        Vector3 const normal = hit["normal"];
+        auto const hit_pos = Vector3(hit["position"]);
+        auto const normal = Vector3(hit["normal"]);
 
-        Vector3 const pos_float = hit_pos - (normal * 0.001f);
-        Pos3D<fsize> block_pos = pos_float.floor();
+        auto const pos_float = hit_pos - (normal * 0.001f);
+        auto const block_pos = Pos3D<fsize>(pos_float.floor());
 
         selection_box->set_position(Vector3(block_pos.x, block_pos.y, block_pos.z) + Vector3(0.5, 0.5, 0.5));
     }
 
-    void Player::_physics_process(f64 delta) {
+    auto Player::_physics_process(f64 delta) -> void {
         if (gamemode == Gamemode::SPECTATOR) return;
         if (not camera or not world_ptr) return;
 
-		Main* world = static_cast<Main*>(world_ptr);
-        if (world->pausing.load(std::memory_order_relaxed)) return;
+		auto world = static_cast<Main*>(world_ptr);
+        if (world->pausing.load(std::memory_order::relaxed)) return;
 
-        Vector3 velocity = get_velocity();
-        Input* input = Input::get_singleton();
+        auto velocity = get_velocity();
+        auto input = Input::get_singleton();
 
-        bool const chatting = world->chatting.load(std::memory_order_relaxed);
-        bool const key_space = chatting ? false : input->is_key_pressed(KEY_SPACE);
-        bool const key_shift = chatting ? false : input->is_key_pressed(KEY_SHIFT);
-        bool const key_ctrl = chatting ? false : input->is_key_pressed(KEY_CTRL);
-        bool const key_w = chatting ? false : input->is_key_pressed(KEY_W);
-        bool const key_d = chatting ? false : input->is_key_pressed(KEY_D);
-        bool const key_s = chatting ? false : input->is_key_pressed(KEY_S);
-        bool const key_a = chatting ? false : input->is_key_pressed(KEY_A);
+        auto const chatting = world->chatting.load(std::memory_order::relaxed);
+
+        auto const key_space = not chatting and input->is_key_pressed(KEY_SPACE);
+        auto const key_shift = not chatting and input->is_key_pressed(KEY_SHIFT);
+        auto const key_ctrl = not chatting and input->is_key_pressed(KEY_CTRL);
+        auto const key_w = not chatting and input->is_key_pressed(KEY_W);
+        auto const key_d = not chatting and input->is_key_pressed(KEY_D);
+        auto const key_s = not chatting and input->is_key_pressed(KEY_S);
+        auto const key_a = not chatting and input->is_key_pressed(KEY_A);
 
         is_grounded = is_on_floor();
 
         running = key_w and (key_ctrl or running);
-        f32 const current_speed = running ? speed * 2.0f : speed;
+        auto const current_speed = running ? speed * 2.0f : speed;
 
-        Vector3 forward = -camera->get_global_transform().basis.get_column(2);
-        Vector3 right = camera->get_global_transform().basis.get_column(0);
+        auto forward = -camera->get_global_transform().basis.get_column(2);
+        auto right = camera->get_global_transform().basis.get_column(0);
 
-        f32 forward_input = (key_w ? 1.0f : 0.0f) - (key_s ? 1.0f : 0.0f);
-        f32 strafe_input = (key_d ? 1.0f : 0.0f) - (key_a ? 1.0f : 0.0f);
+        auto forward_input = (key_w ? 1.0f : 0.0f) - (key_s ? 1.0f : 0.0f);
+        auto strafe_input = (key_d ? 1.0f : 0.0f) - (key_a ? 1.0f : 0.0f);
 
-        Vector3 wish_dir = (forward * forward_input) + (right * strafe_input);
+        auto wish_dir = (forward * forward_input) + (right * strafe_input);
         wish_dir.y = 0;
         if (wish_dir.length() > 0) wish_dir = wish_dir.normalized();
 
-        f32 const accel = is_grounded ? 18.0f : 6.0f;
-        f32 const decel = is_grounded ? 22.0f : 2.0f;
+        auto const accel = is_grounded ? 18.0f : 6.0f;
+        auto const decel = is_grounded ? 22.0f : 2.0f;
 
         // Gravity & Jump
         if (not can_fly) {
-            bool const has_input = wish_dir.length_squared() > 0.0f;
-            f32 const blend = has_input ? accel : decel;
+            auto const has_input = wish_dir.length_squared() > 0.0f;
+            auto const blend = has_input ? accel : decel;
 
-            Vector3 const target_xz = wish_dir * current_speed;
+            auto const target_xz = wish_dir * current_speed;
             velocity.x = velocity.x + (target_xz.x - velocity.x) * fsize(std::min(blend * delta, 1.0));
             velocity.z = velocity.z + (target_xz.z - velocity.z) * fsize(std::min(blend * delta, 1.0));
 
@@ -151,27 +152,25 @@ namespace craftbuild {
                     velocity.y = 0.0f;
                 }
             }
-            else {
-                if (gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
-                    can_fly = true;
-                    velocity.y = 0.0f;
-                }
-                else velocity.y -= fsize(gravity * delta);
+            else if (gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
+                can_fly = true;
+                velocity.y = 0.0f;
             }
+            else velocity.y -= fsize(gravity * delta);
         }
         else {
-            bool const has_h_input = wish_dir.length_squared() > 0.0f;
-            f32 const h_blend = has_h_input ? accel : decel;
-            Vector3 const target_xz = wish_dir * current_speed;
+            auto const has_h_input = wish_dir.length_squared() > 0.0f;
+            auto const h_blend = has_h_input ? accel : decel;
+            auto const target_xz = wish_dir * current_speed;
             velocity.x = velocity.x + (target_xz.x - velocity.x) * fsize(std::min(h_blend * delta, 1.0));
             velocity.z = velocity.z + (target_xz.z - velocity.z) * fsize(std::min(h_blend * delta, 1.0));
 
-            f32 wish_y = 0.0f;
+            auto wish_y = 0.0f;
             if (key_space) wish_y = speed;
             if (key_shift) wish_y = -speed;
 
-            bool const has_v_input = (wish_y != 0.0f);
-            f32 const v_blend = has_v_input ? accel : decel;
+            auto const has_v_input = (wish_y != 0.0f);
+            auto const v_blend = has_v_input ? accel : decel;
             velocity.y = velocity.y + (wish_y - velocity.y) * fsize(std::min(v_blend * delta, 1.0));
 
             if (is_grounded and not key_space) can_fly = false;
@@ -183,16 +182,17 @@ namespace craftbuild {
         move_and_slide();
     }
 
-    void Player::_input(Ref<InputEvent> const& event) {
+    auto Player::_input(Ref<InputEvent> const& event) -> void {
         if (not camera or not world_ptr) return;
-        Main* world = static_cast<Main*>(world_ptr);
-        if (world->pausing.load(std::memory_order_relaxed) or world->chatting.load(std::memory_order_relaxed)) return;
 
-        static bool gamemode_toggled = false;
+        auto world = static_cast<Main*>(world_ptr);
+        if (world->pausing.load(std::memory_order::relaxed) or world->chatting.load(std::memory_order::relaxed)) return;
+
+        static auto gamemode_toggled = false;
 
         // Mouse look
         if (auto mm = Object::cast_to<InputEventMouseMotion>(event.ptr())) {
-            Vector2 rel = mm->get_relative();
+            auto rel = mm->get_relative();
             rotate_y(-rel.x * sensitivity);
             mouse_pitch = std::clamp(mouse_pitch - rel.y * sensitivity, -MATH_PI / MAXIMUM_CAMERA_ANGLE, MATH_PI / MAXIMUM_CAMERA_ANGLE);
             camera->set_rotation(Vector3(mouse_pitch, 0, 0));
@@ -206,29 +206,29 @@ namespace craftbuild {
                 if (mb->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) cycle_hotbar(1);
                 
                 // Mouse click
-                bool mid = mb->get_button_index() == MOUSE_BUTTON_MIDDLE;
-                bool left = mb->get_button_index() == MOUSE_BUTTON_LEFT;
-                bool right = mb->get_button_index() == MOUSE_BUTTON_RIGHT;
+                auto mid = mb->get_button_index() == MOUSE_BUTTON_MIDDLE;
+                auto left = mb->get_button_index() == MOUSE_BUTTON_LEFT;
+                auto right = mb->get_button_index() == MOUSE_BUTTON_RIGHT;
 
                 if (not hit.is_empty()) {
-                    Vector3 const hit_pos = hit["position"];
-                    Vector3 const normal = hit["normal"];
+                    auto const hit_pos = Vector3(hit["position"]);
+                    auto const normal = Vector3(hit["normal"]);
 
-                    Vector3 const pos_float = hit_pos - (normal * 0.001f);
-                    Vector3i block_pos = Vector3i(pos_float.floor());
+                    auto const pos_float = hit_pos - (normal * 0.001f);
+                    auto block_pos = Vector3i(pos_float.floor());
 
-                    u32 target_block_id = world->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
-                    log<LogType::VERBOSE>("Looking at block id: "f << target_block_id << " at (" << block_pos.x << ", " << block_pos.y << ", " << block_pos.z << ")");
+                    auto target_block_id = world->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
+                    log<LogType::VERBOSE>("Looking at block id: {} at {}"f(target_block_id, block_pos));
 
                     if (mid and gamemode == Gamemode::CREATIVE) hotbar[selected_slot] = target_block_id;
 
                     if (left or right) {
-                        u32 AIR = block_registry::get_id("Air");
-                        u32 block = get_selected_block_id();
+                        auto AIR = block_registry::get_id("Air");
+                        auto block = get_selected_block_id();
 
                         if (left) world->set_global_block_id(AIR, block_pos.x, block_pos.y, block_pos.z);
                         if (right and block != AIR) {
-                            Face face = get_face(normal);
+                            auto face = get_face(normal);
                             switch (face) {
                             case Face::TOP:    block_pos.y += 1;  break;
                             case Face::BOTTOM: block_pos.y += -1; break;
@@ -241,21 +241,26 @@ namespace craftbuild {
                             if (not would_collide_with_player(block_pos)) world->set_global_block_id(block, block_pos.x, block_pos.y, block_pos.z);
                         }
 
-                        const auto cx = i32(std::floor(f32(block_pos.x) / Chunk::WIDTH));
-                        const auto cy = i32(std::floor(f32(block_pos.z) / Chunk::WIDTH));
+                        auto const cx = i32(std::floor(f32(block_pos.x) / Chunk::WIDTH));
+                        auto const cy = i32(std::floor(f32(block_pos.z) / Chunk::WIDTH));
                         if (auto chunk = world->get_chunk(cx, cy)) {
-                            chunk.value().dirty.store(true, std::memory_order_release);
+                            chunk->dirty.store(true, std::memory_order_release);
 
                             auto mark_neighbor = [&](Pos2D<i32> offset) {
                                 if (auto neighbor = world->get_chunk(cx + offset.x, cy + offset.y)) {
-                                    neighbor.value().dirty.store(true, std::memory_order_release);
+                                    neighbor->dirty.store(true, std::memory_order_release);
                                 }
                             };
 
-                            if (block_pos.x >= 0)            mark_neighbor({ -1, 0 });
-                            if (block_pos.x < Chunk::WIDTH)  mark_neighbor({ 1, 0 });
-                            if (block_pos.z >= 0)            mark_neighbor({ 0, -1 });
-                            if (block_pos.z < Chunk::WIDTH)  mark_neighbor({ 0, 1 });
+                            switch (block_pos.x) {
+                            case 0:                mark_neighbor({ -1, 0 }); break;
+                            case Chunk::WIDTH - 1: mark_neighbor({ 1, 0 }); break;
+                            }
+
+                            switch (block_pos.z) {
+                            case 0:                mark_neighbor({ 0, -1 }); break;
+                            case Chunk::WIDTH - 1: mark_neighbor({ 0, 1 }); break;
+                            }
                         }
                     }
                 }
@@ -263,12 +268,12 @@ namespace craftbuild {
         }
 
         if (auto input = Object::cast_to<InputEventKey>(event.ptr())) {
-            bool is_f3_held = Input::get_singleton()->is_key_pressed(KEY_F3);
+            auto is_f3_held = Input::get_singleton()->is_key_pressed(KEY_F3);
 
             if (input->is_pressed() and input->get_keycode() == KEY_F4 and is_f3_held) {
                 if (not gamemode_toggled) {
-                    gamemode = (Gamemode)(((uint8_t)gamemode + 1) % 4);
-                    log<LogType::INFO>("Changed gamemode to "f << (i32)gamemode);
+                    gamemode = Gamemode((u8(gamemode) + 1) % 4);
+                    log<LogType::INFO>("Changed gamemode to {}"f(i32(gamemode)));
                     can_fly = false;
                     gamemode_toggled = true;
                 }
@@ -277,76 +282,75 @@ namespace craftbuild {
             if (gamemode == Gamemode::SPECTATOR) can_fly = true;
         }
 
-        for (auto i : range<i32>(9)) {
-            Key key = (Key)(KEY_1 + i);
+        for (auto i : std::views::iota(0, 9)) {
+            auto key = (Key)(KEY_1 + i);
             if (Input::get_singleton()->is_key_pressed(key)) {
-                if (event->is_pressed() and not event->is_echo()) {
-                    select_slot(i);
-                }
+                if (event->is_pressed() and not event->is_echo()) select_slot(i);
             }
         }
     }
 
-    bool Player::would_collide_with_player(Pos3D<i32> const& block_pos) const {
-        Pos3D<fsize> player_pos = get_position();
+    auto Player::would_collide_with_player(Pos3D<i32> const& block_pos) const -> bool {
+        auto player_pos = get_position();
 
-        fsize min_x = player_pos.x - 0.3f;
-        fsize max_x = player_pos.x + 0.3f;
-        fsize min_y = player_pos.y;
-        fsize max_y = player_pos.y + 1.8f;
-        fsize min_z = player_pos.z - 0.3f;
-        fsize max_z = player_pos.z + 0.3f;
+        auto min_x = player_pos.x - 0.3f;
+        auto max_x = player_pos.x + 0.3f;
+        auto min_y = player_pos.y;
+        auto max_y = player_pos.y + 1.8f;
+        auto min_z = player_pos.z - 0.3f;
+        auto max_z = player_pos.z + 0.3f;
 
-        fsize block_min_x = fsize(block_pos.x);
-        fsize block_max_x = fsize(block_pos.x + 1.0);
-        fsize block_min_y = fsize(block_pos.y);
-        fsize block_max_y = fsize(block_pos.y + 0.8);
-        fsize block_min_z = fsize(block_pos.z);
-        fsize block_max_z = fsize(block_pos.z + 1.0);
+        auto block_min_x = fsize(block_pos.x);
+        auto block_max_x = fsize(block_pos.x + 1.0);
+        auto block_min_y = fsize(block_pos.y);
+        auto block_max_y = fsize(block_pos.y + 0.8);
+        auto block_min_z = fsize(block_pos.z);
+        auto block_max_z = fsize(block_pos.z + 1.0);
 
-        return (max_x > block_min_x and min_x < block_max_x and max_y > block_min_y and min_y < block_max_y and max_z > block_min_z and min_z < block_max_z);
+        return max_x > block_min_x and min_x < block_max_x and max_y > block_min_y and min_y < block_max_y and max_z > block_min_z and min_z < block_max_z;
     }
 
-    Ref<ShaderMaterial> Player::create_selection_box_material() {
-        Ref<ShaderMaterial> mat;
+    auto Player::create_selection_box_material() -> Ref<ShaderMaterial> {
+        auto mat = Ref<ShaderMaterial>();
         mat.instantiate();
 
-        String shader_path = "res://assets/shaders/selection_box.gdshader";
+        static constexpr auto shader_path = "res://assets/shaders/selection_box.gdshader"fs;
+        static auto g_shader_path = to_gstring(shader_path);
 
         Ref<Shader> shader;
         shader.instantiate();
 
-        if (FileAccess::file_exists(shader_path)) {
-            Ref<FileAccess> file = FileAccess::open(shader_path, FileAccess::READ);
+        if (FileAccess::file_exists(g_shader_path)) {
+            auto file = FileAccess::open(g_shader_path, FileAccess::READ);
             if (file.is_valid()) {
-                String shader_code = file->get_as_text();
+                auto shader_code = file->get_as_text();
                 shader->set_code(shader_code);
             }
-            else log<LogType::ERROR>("Failed to open shader file at: "f << shader_path.utf8());
+            else log<LogType::ERROR>("Failed to open shader file at: {}"f(shader_path));
         }
-        else log<LogType::ERROR>("Shader file not found at: "f << shader_path.utf8());
+        else log<LogType::ERROR>("Shader file not found at: {}"f(shader_path));
 
         mat->set_shader(shader);
         return mat;
     }
 
-    Dictionary Player::raycast_block(fsize max_distance) {
+    auto Player::raycast_block(fsize max_distance) -> Dictionary {
         if (not camera) return Dictionary();
 
-        Vector2 screen_center = camera->get_viewport()->get_visible_rect().get_center();
-        Vector3 origin = camera->project_ray_origin(screen_center);
-        Vector3 direction = camera->project_ray_normal(screen_center);
-        Vector3 end = origin + direction * max_distance;
+        auto screen_center = camera->get_viewport()->get_visible_rect().get_center();
+        auto origin = camera->project_ray_origin(screen_center);
+        auto direction = camera->project_ray_normal(screen_center);
+        auto end = origin + direction * max_distance;
 
-        PhysicsDirectSpaceState3D* space_state = camera->get_world_3d()->get_direct_space_state();
-        Ref<PhysicsRayQueryParameters3D> query = PhysicsRayQueryParameters3D::create(origin, end);
+        auto space_state = camera->get_world_3d()->get_direct_space_state();
+        auto query = PhysicsRayQueryParameters3D::create(origin, end);
 
         query->set_collision_mask(1); 
 
         return space_state->intersect_ray(query);
     }
 
-    Face Player::get_face(Pos3D<fsize> n) {
+    auto Player::get_face(Pos3D<fsize> const& n) -> Face {
         if (n == Pos3D<fsize>(0, 1, 0))  return Face::TOP;
         if (n == Pos3D<fsize>(0, -1, 0)) return Face::BOTTOM;
         if (n == Pos3D<fsize>(1, 0, 0))  return Face::LEFT;
@@ -356,13 +360,13 @@ namespace craftbuild {
         return Face::TOP;
     }
 
-    void Player::cycle_hotbar(i32 dir) {
+    auto Player::cycle_hotbar(i16 dir) -> void {
         selected_slot = (selected_slot + dir + HOTBAR_SIZE) % HOTBAR_SIZE;
-        log<LogType::INFO>("Selected slot: "f << selected_slot + 1);
+        log<LogType::INFO>("Selected slot: {}"f(selected_slot + 1));
     }
 
-    void Player::select_slot(i32 slot) {
-
+    void Player::select_slot(u8 slot) {
+        selected_slot = slot;
     }
 
     u32 Player::get_selected_block_id() const {

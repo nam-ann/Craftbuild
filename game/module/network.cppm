@@ -10,30 +10,27 @@ export module game.network;
 
 import std;
 
-import misc.str;
-import misc.list;
-import misc.range;
+import misc.string;
 import misc.number;
-import misc.format;
 import game.logger;
 
 using namespace godot;
-using namespace std::chrono_literals;
+using namespace std::literals;
 
 export namespace craftbuild {
     struct Message final {
-        Str content;
-        List<std::string> arguments;
+        std::string content;
+        std::vector<std::string> arguments;
 
-        void swap(Message& other);
+        auto swap(Message& other) -> void;
     };
 
-    struct SendQueue final {
-        List<Message> msg;
+    struct SendDeque final {
+        std::deque<Message> msg;
         mutable std::mutex msg_mutex;
 
-        void store(Message const& message);
-        void send(StreamPeerTCP& peer);
+        auto store(Message const& message) -> void;
+        auto send(StreamPeerTCP& peer) -> void;
     };
 
     enum class ReceiveState {
@@ -43,9 +40,9 @@ export namespace craftbuild {
     };
 
     struct ReceiveQueue final {
-        List<char> buffer;
+        std::string buffer;
 
-        ReceiveState receive(StreamPeerTCP& peer, List<char>& out_data);
-        static Message parse(List<char> buffer);
+        auto receive(StreamPeerTCP& peer, std::string& out_data) -> ReceiveState;
+        static auto parse(std::string const& buffer) -> Message;
     };
 }

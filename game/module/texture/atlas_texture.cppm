@@ -8,20 +8,18 @@ ENABLE_WARNING
 
 export module game.texture.atlas_texture;
 
-import misc.range;
+import misc.string;
 import misc.number;
-import misc.format;
-import misc.ptr;
 import game.block;
 import game.logger;
 
 using namespace godot;
 
 export namespace craftbuild {
-    inline u8 IMAGE_SIZE = 16;
+    inline constexpr auto IMAGE_SIZE = 16ub;
 
 	namespace atlas_texture {
-		inline Ref<Texture2DArray> atlas_texture;
-		void build_texture_array();
+		inline auto atlas_texture = Ref<Texture2DArray>();
+		auto build_texture_array() -> void;
 	};
 }

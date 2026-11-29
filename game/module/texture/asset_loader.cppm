@@ -9,10 +9,9 @@ ENABLE_WARNING
 
 export module game.texture.asset_loader;
 
-import misc.ptr;
-import misc.str;
+import misc.string;
 import misc.number;
-import misc.format;
+import game.core;
 import game.logger;
 
 using namespace godot;
@@ -21,8 +20,8 @@ export namespace craftbuild {
     enum class FaceCount : u8 { ONE = 1, THREE = 3, SIX = 6 };
 
     namespace asset_loader {
-        inline Str base_path = "res://assets/textures/block/";
-        Ref<Texture2D> load_block_texture(char const* path_suffix, const FaceCount face_count);
-        Ref<PackedScene> load_block_model(char const* path_suffix);
+        inline constexpr auto base_path = "res://assets/textures/block/"fs;
+        auto load_block_texture(std::string_view path_suffix, FaceCount face_count) -> Ref<Texture2D>;
+        auto load_block_model(std::string_view path_suffix) -> Ref<PackedScene>;
     };
 }

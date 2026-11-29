@@ -2,24 +2,26 @@ module game.world.cave;
 
 namespace craftbuild {
     namespace cave_registry {
-        void register_cave(Str const& name, Cave cave) {
-            name2id[name] = len(registry);
-            registry.emplace(name, cave);
+        auto register_cave(std::string_view name, Cave cave) -> void {
+            auto string_name = std::string(name);
+
+            name2id[string_name] = registry.size();
+            registry.emplace_back(string_name, cave);
         }
 
-        Cave get_cave(u64 cave_id) {
-            if (len(registry) <= cave_id) return Cave{};
+        auto get_cave(u64 cave_id) -> Cave& {
+            if (registry.size() <= cave_id) return registry[0].cave;
             return registry[cave_id].cave;
         }
 
-        Str get_name(u64 cave_id) {
-            if (len(registry) <= cave_id) return "";
+        auto get_name(u64 cave_id) -> std::string& {
+            if (registry.size() <= cave_id) return registry[0].name;
             return registry[cave_id].name;
         }
 
-        u64 get_id(Str const& cave_name) {
-            if (name2id.find(cave_name) == name2id.end()) return 0;
-            return name2id[cave_name];
+        auto get_id(std::string_view cave_name) -> u64 {
+            if (name2id.contains(cave_name)) return 0;
+            return name2id[std::string(cave_name)];
         }
     }
 }

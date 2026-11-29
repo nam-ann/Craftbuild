@@ -10,9 +10,11 @@ ENABLE_WARNING
 
 export module game.player.skin_manager;
 
-import misc.ptr;
+import std;
+
+import misc.string;
 import misc.number;
-import misc.format;
+import game.core;
 import game.logger;
 import game.player;
 
@@ -20,8 +22,8 @@ using namespace godot;
 
 export namespace craftbuild {
     namespace skin_manager {
-        bool load_skin(Player& player, char const* path);
-        Ref<StandardMaterial3D> create_skin_material(Ref<Texture2D> texture);
-        void apply_skin_to_model(MeshInstance3D* model, Ref<Texture2D> texture);
+        auto load_skin(Player& player, std::string_view path) -> bool;
+        auto create_skin_material(Ref<Texture2D> texture) -> Ref<StandardMaterial3D>;
+        auto apply_skin_to_model(MeshInstance3D* model, Ref<Texture2D> texture) -> void;
     };
 }

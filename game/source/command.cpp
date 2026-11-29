@@ -3,198 +3,197 @@ module game.command;
 import game.world;
 import game.world.chunk;
 
+using namespace std::literals;
+
+namespace std { namespace views = ranges::views; }
+
 namespace craftbuild {
-    static inline Str trim(Str const& str) {
-        std::string _str = str.std_str();
-        usize first = _str.find_first_not_of(" \t\n\r");
-        if (first == std::string::npos) return "";
-        usize last = _str.find_last_not_of(" \t\n\r");
-        return _str.substr(first, last - first + 1);
+    static inline auto trim(std::string_view str) {
+        auto const first = str.find_first_not_of(" \t\n\r");
+        if (first == std::string::npos) return ""sv;
+
+        auto const last = str.find_last_not_of(" \t\n\r");
+        return str.substr(first, last - first + 1);
     }
 
-    static inline List<Str> tokenize_with_quotes(Str const& input) {
-        List<Str> tokens;
-        Str current_token;
+    static inline auto tokenize_with_quotes(std::string_view input) -> std::vector<std::string> {
+        auto tokens = std::vector<std::string>{};
+        auto current_token = ""s;
         bool in_quotes = false;
 
-        for (auto i : range<usize>(len(input))) {
-            char c = input[i];
+        for (auto i : std::views::iota(0uz, input.size())) {
+            auto const c = input[i];
 
-            if (c == '"') {
-                if (in_quotes) {
-                    in_quotes = false;
-                    if (current_token) {
-                        tokens.append(current_token);
-                        current_token.clear();
-                    }
-                }
-                else {
-                    in_quotes = true;
-                    if (current_token) {
-                        tokens.append(current_token);
-                        current_token.clear();
-                    }
-                }
-            }
-            else if (c == ' ' and not in_quotes) {
-                if (current_token) {
-                    tokens.append(current_token);
+            switch (c) {
+            case '"':
+                in_quotes = not in_quotes;
+
+                if (not current_token.empty()) {
+                    tokens.push_back(current_token);
                     current_token.clear();
                 }
+                break;
+
+            case ' ':
+                if (not in_quotes and not current_token.empty()) {
+                    tokens.push_back(current_token);
+                    current_token.clear();
+                }
+                break;
+
+            default: current_token += c;
             }
-            else current_token += std::string(1, c);
         }
 
-        if (current_token) tokens.append(current_token);
+        if (not current_token.empty()) tokens.push_back(current_token);
 
         return tokens;
     }
 
-	bool CommandInterpreter::is_valid_coordinate(i64 x, i64 y, i64 z) {
-        return (x >= -World::RANGE and x <= World::RANGE and y >= 0 and y <= Chunk::HEIGHT and z >= -World::RANGE and z <= World::RANGE);
+	auto CommandInterpreter::is_valid_coordinate(i64 x, i64 y, i64 z) -> bool {
+        return x >= -World::RANGE and x <= World::RANGE and y >= 0 and y <= Chunk::HEIGHT and z >= -World::RANGE and z <= World::RANGE;
     }
 
-    bool CommandInterpreter::is_valid_block_type(Str const& block_type) {
-        return block_registry::has_block(block_type);
-    }
+    auto CommandInterpreter::execute_command(std::string_view command_line) -> std::string {
+        auto const cmd = trim(command_line);
+        if (cmd.empty()) return "";
 
-    Str CommandInterpreter::execute_command(Str const& command_line) {
-        Str cmd = trim(command_line);
-        if (not cmd) return "";
-
-        List<Str> parts = tokenize_with_quotes(cmd);
-        if (not parts) return "";
+        auto const parts = tokenize_with_quotes(cmd);
+        if (parts.empty()) return "";
 
         if (parts[0] == "set_block") return execute_set_block(parts);
         else if (parts[0] == "fill") return execute_fill(parts);
         else if (parts[0] == "give") return execute_give(parts);
         else {
-            Str output ="Invalid command: "f << parts[0];
+            auto const output ="Invalid command: {}"f(parts[0]);
             log<LogType::ERROR>(output);
             return output;
         }
     }
 
-    Str CommandInterpreter::execute_set_block(List<Str> const& args) {
-        World* world = static_cast<World*>(world_ptr);
+    auto CommandInterpreter::execute_set_block(std::vector<std::string> const& args) -> std::string {
+        auto world = static_cast<World*>(world_ptr);
         if (not world) return "";
-        Str output;
+        auto output = ""s;
 
-        if (len(args) < 5) {
+        if (args.size() < 5) {
             output = "Must fill atleast (x y z block_type)";
             log<LogType::ERROR>(output);
             return output;
         }
 
         try {
-            i32 x = std::stoi(args[1].std_str());
-            i32 y = std::stoi(args[2].std_str());
-            i32 z = std::stoi(args[3].std_str());
-            Str block_type = args[4];
+            auto const x = std::stoi(args[1]);
+            auto const y = std::stoi(args[2]);
+            auto const z = std::stoi(args[3]);
+            auto const& block_type = args[4];
 
             if (not is_valid_coordinate(x, y, z)) {
-                output = ""f << Pos3D(x, y, z) << " outs of bounds";
+                output = "{} outs of bounds"f(Pos3D(x, y, z));
                 log<LogType::ERROR>(output);
                 return output;
             }
 
-            if (not is_valid_block_type(block_type)) {
-                output = "Invalid block: '"f << block_type << "'";
+            if (not block_registry::has_block(block_type)) {
+                output = "Invalid block: '{}'"f(block_type);
                 log<LogType::ERROR>(output);
                 return output;
             }
 
             world->set_global_block_id(block_registry::get_id(block_type), x, y, z);
-            output = "Set block "f << block_type << " at " << Pos3D(x, y, z);
+            output = "std::unordered_set block {} at {}"f(block_type, Pos3D(x, y, z));
             log<LogType::INFO>(output);
         }
         catch (std::exception const&) {
             output = "Invalid command arguments";
             log<LogType::ERROR>(output);
         }
+
         return output;
     }
 
-    Str CommandInterpreter::execute_fill(List<Str> const& args) {
-        World* world = static_cast<World*>(world_ptr);
+    auto CommandInterpreter::execute_fill(std::vector<std::string> const& args) -> std::string {
+        auto world = static_cast<World*>(world_ptr);
         if (not world) return "";
-        Str output;
+        auto output = ""s;
 
-        if (len(args) < 8) {
+        if (args.size() < 8) {
             output = "Must fill atleast (x1 y1 z1 x2 y2 z2 block_type)";
             log<LogType::ERROR>(output);
             return output;
         }
 
         try {
-            i32 x1 = std::stoi(args[1].std_str());
-            i32 y1 = std::stoi(args[2].std_str());
-            i32 z1 = std::stoi(args[3].std_str());
-            i32 x2 = std::stoi(args[4].std_str());
-            i32 y2 = std::stoi(args[5].std_str());
-            i32 z2 = std::stoi(args[6].std_str());
-            Str block_type = args[7];
+            auto const x1 = std::stoi(args[1]);
+            auto const y1 = std::stoi(args[2]);
+            auto const z1 = std::stoi(args[3]);
+            auto const x2 = std::stoi(args[4]);
+            auto const y2 = std::stoi(args[5]);
+            auto const z2 = std::stoi(args[6]);
+            auto const& block_type = args[7];
 
-            if (not is_valid_block_type(block_type)) {
-                output = "Invalid block: '"f << block_type << "'";
+            if (not block_registry::has_block(block_type)) {
+                output = "Invalid block: '{}'"f(block_type);
                 log<LogType::ERROR>(output);
                 return output;
             }
 
-            i32 min_x = std::min(x1, x2);
-            i32 max_x = std::max(x1, x2);
-            i32 min_y = std::min(y1, y2);
-            i32 max_y = std::max(y1, y2);
-            i32 min_z = std::min(z1, z2);
-            i32 max_z = std::max(z1, z2);
+            auto const min_x = std::min(x1, x2);
+            auto const max_x = std::max(x1, x2);
+            auto const min_y = std::min(y1, y2);
+            auto const max_y = std::max(y1, y2);
+            auto const min_z = std::min(z1, z2);
+            auto const max_z = std::max(z1, z2);
 
             if (not is_valid_coordinate(min_x, min_y, min_z) or not is_valid_coordinate(max_x, max_y, max_z)) {
-                output = ""f << Pos3D(min_x, min_y, min_z) << " or " << Pos3D(max_x, max_y, max_z) << " outs of bounds";
+                output = "{} or {}outs of bounds"f(Pos3D(min_x, min_y, min_z), Pos3D(max_x, max_y, max_z));
                 log<LogType::ERROR>(output);
                 return output;
             }
 
-            i32 block_count = 0;
-            for (i32 x = min_x; x <= max_x; ++x) {
-                for (i32 y = min_y; y <= max_y; ++y) {
-                    for (i32 z = min_z; z <= max_z; ++z) {
+            auto block_count = 0;
+            for (auto x : std::views::iota(min_x, max_x)) {
+                for (auto y : std::views::iota(min_y, max_y)) {
+                    for (auto z : std::views::iota(min_z, max_z)) {
                         world->set_global_block_id(block_registry::get_id(block_type), x, y, z);
                         block_count++;
                     }
                 }
             }
-            output = "Filled "f << block_count << " block " << block_type << " from " << Pos3D(min_x, min_y, min_z) << " to " << Pos3D(max_x, max_y, max_z);
+
+            output = "Filled {} blocks {} from {} to {}"f(block_count, block_type, Pos3D(min_x, min_y, min_z), Pos3D(max_x, max_y, max_z));
             log<LogType::INFO>(output);
         }
         catch (std::exception const&) {
             output = "Invalid command arguments";
             log<LogType::ERROR>(output);
         }
+
         return output;
     }
 
-    Str CommandInterpreter::execute_give(List<Str> const& args) {
-        World* world = static_cast<World*>(world_ptr);
+    auto CommandInterpreter::execute_give(std::vector<std::string> const& args) -> std::string {
+        auto world = static_cast<World*>(world_ptr);
         if (not world) return "";
-        Str output;
+        auto output = ""s;
 
-        if (len(args) < 3) {
+        if (args.size() < 3) {
             output = "Must fill atleast (player_name item_name)";
             log<LogType::ERROR>(output);
             return output;
         }
 
-        i64 amount = 1;
-        if (len(args) >= 4) {
+        auto amount = 1ll;
+        if (args.size() >= 4) {
             try {
-                amount = std::stoi(args[3].std_str());
+                amount = std::stoi(args[3]);
                 if (amount <= 0) {
                     output = "Amount cannot be negative";
                     log<LogType::ERROR>(output);
                     return output;
                 }
                 if (amount > 64) {
-                    output = "Maximum for a stack is 64\n";
+                    output = "Maximum for a stack is 64";
                     log<LogType::WARNING>(output);
                 }
             }
@@ -205,16 +204,16 @@ namespace craftbuild {
             }
         }
 
-        if (not is_valid_block_type(args[2])) {
-            output = "Invalid block: '"f << args[2] << "'";
+        if (not block_registry::has_block(args[2])) {
+            output = "Invalid block: '{}'"f(args[2]);
             log<LogType::ERROR>(output);
             return output;
         }
 
-        PlayerData& player = world->players[args[1]];
+        auto& player = world->players[args[1]];
         player.hotbar[player.selected_slot] = block_registry::get_id(args[2]);
 
-        output = "Gave "f << args[1] << " " << amount << " " << args[2] << "(s)";
+        output = "Gave {} {} {} (s)"f(args[1], amount, args[2]);
         log<LogType::INFO>(output);
         return output;
     }

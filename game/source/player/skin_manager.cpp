@@ -14,24 +14,24 @@ module game.player.skin_manager;
 
 namespace craftbuild {
     namespace skin_manager {
-        bool load_skin(Player& player, char const* path) {
-            Ref<Texture2D> skin_tex = ResourceLoader::get_singleton()->load(path);
+        auto load_skin(Player& player, std::string_view path) -> bool {
+            auto skin_tex = ResourceLoader::get_singleton()->load(to_gstring(path));
             if (skin_tex.is_null()) {
-                log<LogType::ERROR>("Failed to load skin: "f << path);
+                log<LogType::ERROR>("Failed to load skin: {}"f(path));
                 return false;
             }
 
-            log<LogType::INFO>("Skin loaded: "f << path);
+            log<LogType::INFO>("Skin loaded: {}"f(path));
 
-            MeshInstance3D* player_model = player.get_node<MeshInstance3D>("Mesh");
+            auto player_model = player.get_node<MeshInstance3D>("Mesh");
             if (player_model) apply_skin_to_model(player_model, skin_tex);
             else log<LogType::WARNING>("Player model not found. Create a MeshInstance3D named 'Model'");
 
             return true;
         }
 
-        Ref<StandardMaterial3D> create_skin_material(Ref<Texture2D> texture) {
-            Ref<StandardMaterial3D> mat;
+        auto create_skin_material(Ref<Texture2D> texture) -> Ref<StandardMaterial3D> {
+            auto mat = Ref<StandardMaterial3D>();
             mat.instantiate();
             mat->set_texture(StandardMaterial3D::TEXTURE_ALBEDO, texture);
             mat->set_flag(StandardMaterial3D::FLAG_ALBEDO_TEXTURE_FORCE_SRGB, true);
@@ -39,10 +39,10 @@ namespace craftbuild {
             return mat;
         }
 
-        void apply_skin_to_model(MeshInstance3D* model, Ref<Texture2D> texture) {
+        auto apply_skin_to_model(MeshInstance3D* model, Ref<Texture2D> texture) -> void {
             if (not model) return;
 
-            Ref<StandardMaterial3D> mat = create_skin_material(texture);
+            auto mat = create_skin_material(texture);
             model->set_material_override(mat);
             log<LogType::VERBOSE>("Skin applied to model");
         }

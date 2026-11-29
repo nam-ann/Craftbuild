@@ -12,20 +12,22 @@ module game.block;
 
 namespace craftbuild {
     Block::~Block() = default;
-    Set<u32> Block::init_tags() { return {}; }
-    Dict<u32, Str> Block::init_metadatas() { return {}; }
+    auto Block::init_tags() -> std::unordered_set<u32> { return {}; }
+    auto Block::init_metadatas() -> std::unordered_map<u32, std::string> { return {}; }
 
-    i32 Block1F::get_texture_layer(Face face) const {
+    auto Block1F::get_texture_layer(Face face) const -> i32 {
         return base_texture_layer;
     }
 
-    i32 Block3F::get_texture_layer(Face face) const {
-        if (face == Face::TOP)    return base_texture_layer;
-        if (face == Face::BOTTOM) return base_texture_layer + 1;
+    auto Block3F::get_texture_layer(Face face) const -> i32 {
+        switch (face) {
+        case Face::TOP:    return base_texture_layer;
+        case Face::BOTTOM: return base_texture_layer + 1;
+        }
         return base_texture_layer + 2;
     }
 
-    i32 Block6F::get_texture_layer(Face face) const {
+    auto Block6F::get_texture_layer(Face face) const -> i32 {
         switch (face) {
         case Face::TOP:    return base_texture_layer;
         case Face::BOTTOM: return base_texture_layer + 1;
@@ -37,26 +39,26 @@ namespace craftbuild {
         return base_texture_layer;
     }
 
-    i32 ComplexBlock::get_texture_layer(Face face) const { return -1; }
+    auto ComplexBlock::get_texture_layer(Face face) const -> i32 { return -1; }
 
-    BlockEntry::BlockEntry(Ptr<Block>&& b, Str const& n, Ref<Texture2D> const& t, Ref<Mesh> const& m) : block(b), name(n), texture(t), mesh(m) {}
+    BlockEntry::BlockEntry(std::unique_ptr<Block> b, std::string_view n, Ref<Texture2D> const& t, Ref<Mesh> const& m) : block(std::move(b)), name(n), texture(t), mesh(m) {}
 
     namespace block_registry {
-        Block& get_block(u32 block_id) {
-            if (len(registry) <= block_id) return registry[get_id("Air")].block.value();
-            return registry[block_id].block.value();
+        auto get_block(u32 block_id) -> Block& {
+            if (registry.size() <= block_id) return *registry[get_id("Air")].block;
+            return *registry[block_id].block;
         }
 
-        Str get_name(u32 block_id) {
-            if (len(registry) <= block_id) return "Air";
+        auto get_name(u32 block_id) -> std::string& {
+            if (registry.size() <= block_id) return registry[0].name;
             return registry[block_id].name;
         }
 
-        u32 get_id(Str const& block_name) {
+        auto get_id(std::string_view block_name) -> u32 {
             if (not name2id.contains(block_name)) return 0;
-            return name2id[block_name];
+            return name2id[std::string(block_name)];
         }
 
-        bool has_block(Str const& block_name) { return name2id.contains(block_name); }
+        auto has_block(std::string_view block_name) -> bool { return name2id.contains(block_name); }
     }
 }

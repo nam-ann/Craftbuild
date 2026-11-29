@@ -1,17 +1,14 @@
 export module game.world.terrain;
 
 import std;
-
-import misc.ptr;
-import misc.list;
 import misc.number;
 
 export namespace craftbuild {
     struct WorldGenerationContext final {
-        i32 min_y = 0;
-        i32 height = 255;
+        i32 min_y = 0dw;
+        i32 height = 255dw;
 
-        i32 top_y() const;
+        auto top_y() const -> i32;
     };
 
     class RandomSource final {
@@ -21,8 +18,8 @@ export namespace craftbuild {
     public:
         explicit RandomSource(u32 seed) : generator(seed) {}
 
-        i32 next_int(i32 bound);
-        i32 next_int(i32 min_inclusive, i32 max_inclusive);
+        auto next_int(i32 bound) -> i32;
+        auto next_int(i32 min_inclusive, i32 max_inclusive) -> i32;
     };
 
     enum class VerticalAnchorType { ABSOLUTE, ABOVE_BOTTOM, BELOW_TOP, };
@@ -31,11 +28,11 @@ export namespace craftbuild {
         VerticalAnchorType type = VerticalAnchorType::ABSOLUTE;
         i32 value = 0;
 
-        static VerticalAnchor absolute(i32 y);
-        static VerticalAnchor above_bottom(i32 offset);
-        static VerticalAnchor below_top(i32 offset);
+        static auto absolute(i32 y) -> VerticalAnchor;
+        static auto above_bottom(i32 offset) -> VerticalAnchor;
+        static auto below_top(i32 offset) -> VerticalAnchor;
 
-        i32 resolve_y(WorldGenerationContext const& context) const;
+        auto resolve_y(WorldGenerationContext const& context) const -> i32;
     };
 
     enum class HeightProviderType { CONSTANT, UNIFORM, BIASED_TO_BOTTOM, VERY_BIASED_TO_BOTTOM, TRAPEZOID, WEIGHTED_LIST };
@@ -44,11 +41,11 @@ export namespace craftbuild {
     public:
         virtual ~HeightProvider();
 
-        virtual i32 sample(RandomSource& random, WorldGenerationContext const& context) const = 0;
-        virtual HeightProviderType get_type() const = 0;
+        virtual auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 = 0;
+        virtual auto get_type() const -> HeightProviderType = 0;
     };
 
-    using HeightProviderPtr = Ptr<const HeightProvider>;
+    using HeightProviderPtr = std::unique_ptr<const HeightProvider>;
 
     class ConstantHeight final : public HeightProvider {
     private:
@@ -57,11 +54,11 @@ export namespace craftbuild {
     public:
         explicit ConstantHeight(VerticalAnchor value);
 
-        static HeightProviderPtr of(VerticalAnchor value);
+        static auto of(VerticalAnchor value) -> HeightProviderPtr;
 
-        VerticalAnchor const& get_value() const;
-        i32 sample(RandomSource&, WorldGenerationContext const& context) const override final;
-        HeightProviderType get_type() const override final;
+        auto get_value() const -> VerticalAnchor const&;
+        auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 override final;
+        auto get_type() const -> HeightProviderType override final;
     };
 
     class UniformHeight final : public HeightProvider {
@@ -72,7 +69,7 @@ export namespace craftbuild {
     public:
         UniformHeight(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive);
 
-        static HeightProviderPtr of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive);
+        static auto of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive) -> HeightProviderPtr;
 
         i32 sample(RandomSource& random, WorldGenerationContext const& context) const override final;
         HeightProviderType get_type() const override final;
@@ -87,10 +84,10 @@ export namespace craftbuild {
     public:
         BiasedToBottomHeight(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1);
 
-        static HeightProviderPtr of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1);
+        static auto of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1) -> HeightProviderPtr;
 
-        i32 sample(RandomSource& random, WorldGenerationContext const& context) const override final;
-        HeightProviderType get_type() const override final;
+        auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 override final;
+        auto get_type() const -> HeightProviderType override final;
     };
 
     class VeryBiasedToBottomHeight final : public HeightProvider {
@@ -102,10 +99,10 @@ export namespace craftbuild {
     public:
         VeryBiasedToBottomHeight(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1);
 
-        static HeightProviderPtr of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1);
+        static auto of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 inner = 1) -> HeightProviderPtr;
 
-        i32 sample(RandomSource& random, WorldGenerationContext const& context) const override final;
-        HeightProviderType get_type() const override final;
+        auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 override final;
+        auto get_type() const -> HeightProviderType override final;
     };
 
     class TrapezoidHeight final : public HeightProvider {
@@ -117,10 +114,10 @@ export namespace craftbuild {
     public:
         TrapezoidHeight(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 plateau = 0);
 
-        static HeightProviderPtr of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 plateau = 0);
+        static auto of(VerticalAnchor min_inclusive, VerticalAnchor max_inclusive, i32 plateau = 0) -> HeightProviderPtr;
 
-        i32 sample(RandomSource& random, WorldGenerationContext const& context) const override final;
-        HeightProviderType get_type() const override final;
+        auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 override final;
+        auto get_type() const -> HeightProviderType override final;
     };
 
     class WeightedListHeight final : public HeightProvider {
@@ -131,15 +128,15 @@ export namespace craftbuild {
         };
 
     private:
-        List<Entry> distribution;
+        std::vector<Entry> distribution;
         i32 total_weight = 0;
 
     public:
-        explicit WeightedListHeight(List<Entry> distribution);
+        explicit WeightedListHeight(std::vector<Entry> distribution);
 
-        static HeightProviderPtr of(List<Entry> distribution);
+        static HeightProviderPtr of(std::vector<Entry> distribution);
 
-        i32 sample(RandomSource& random, WorldGenerationContext const& context) const override final;
-        HeightProviderType get_type() const override final;
+        auto sample(RandomSource& random, WorldGenerationContext const& context) const -> i32 override final;
+        auto get_type() const -> HeightProviderType override final;
     };
 }

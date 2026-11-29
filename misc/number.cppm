@@ -1,43 +1,26 @@
-module;
-
-#include <defs.hpp>
-
-DISABLE_WARNING
-#include <godot_cpp/core/math_defs.hpp>
-ENABLE_WARNING
-
 export module misc.number;
 
-export namespace craftbuild {
-	using i8 = signed char;
-	using i16 = signed short;
-	using i32 = signed int;
-	using i64 = signed long long;
-	using u8 = unsigned char;
-	using u16 = unsigned short;
-	using u32 = unsigned int;
-	using u64 = unsigned long long;
+import std;
+
+export {
+	using i8 = std::int8_t;
+	using i16 = std::int16_t;
+	using i32 = std::int32_t;
+	using i64 = std::int64_t;
+	using u8 = std::uint8_t;
+	using u16 = std::uint16_t;
+	using u32 = std::uint32_t;
+	using u64 = std::uint64_t;
 	using f32 = float;
 	using f64 = double;
-	using f128 = long double;
-	using fsize = godot::real_t;
-	using usize = size_t;
+	using usize = std::size_t;
 
-	constexpr auto operator""fz(long double value) { return fsize(value); }
+	consteval auto operator"" b(unsigned long long v) noexcept -> i8 { return i8(v); }
+	consteval auto operator"" w(unsigned long long v) noexcept -> i16 { return i16(v); }
+	consteval auto operator"" dw(unsigned long long v) noexcept -> i32 { return i32(v); }
+	consteval auto operator"" qw(unsigned long long v) noexcept -> i64 { return i64(v); }
+	consteval auto operator"" ub(unsigned long long v) noexcept -> u8 { return u8(v); }
+	consteval auto operator"" uw(unsigned long long v) noexcept -> u16 { return u16(v); }
+	consteval auto operator"" udw(unsigned long long v) noexcept -> u32 { return u32(v); }
+	consteval auto operator"" uqw(unsigned long long v) noexcept -> u64 { return u64(v); }
 }
-
-export using craftbuild::i8;
-export using craftbuild::i16;
-export using craftbuild::i32;
-export using craftbuild::i64;
-export using craftbuild::u8;
-export using craftbuild::u16;
-export using craftbuild::u32;
-export using craftbuild::u64;
-export using craftbuild::f32;
-export using craftbuild::f64;
-export using craftbuild::f128;
-export using craftbuild::fsize;
-export using craftbuild::usize;
-
-export using craftbuild::operator""fz;

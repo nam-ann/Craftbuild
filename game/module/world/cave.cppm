@@ -2,9 +2,7 @@ export module game.world.cave;
 
 import std;
 
-import misc.str;
-import misc.list;
-import misc.dict;
+import misc.string;
 import misc.number;
 
 export namespace craftbuild {
@@ -17,17 +15,17 @@ export namespace craftbuild {
     };
 
     struct CaveEntry final {
-        Str name;
+        std::string name;
         Cave cave;
     };
 
     namespace cave_registry {
-        inline List<CaveEntry> registry;
-        inline Dict<Str, u64> name2id;
+        inline std::vector<CaveEntry> registry;
+        inline std::unordered_map<std::string, u64, string_hash, std::equal_to<>> name2id;
 
-        void register_cave(Str const& name, Cave cave);
-        Cave get_cave(u64 cave_id);
-        Str get_name(u64 cave_id);
-        u64 get_id(Str const& cave_name);
+        auto register_cave(std::string_view name, Cave cave) -> void;
+        auto get_cave(u64 cave_id) -> Cave&;
+        auto get_name(u64 cave_id) -> std::string&;
+        auto get_id(std::string_view cave_name) -> u64;
     };
 }

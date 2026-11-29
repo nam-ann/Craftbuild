@@ -16,13 +16,7 @@ export module game.block;
 
 import std;
 
-import misc.ptr;
-import misc.pos;
-import misc.str;
-import misc.set;
-import misc.list;
-import misc.dict;
-import misc.list;
+import misc.string;
 import misc.number;
 import game.core;
 import game.logger;
@@ -34,45 +28,45 @@ using namespace godot;
 namespace craftbuild::atlas_texture { void build_texture_array(); }
 
 export namespace craftbuild {
-    inline constexpr u8 FACE_LEN = 6;
+    inline constexpr auto FACE_LEN = 6ub;
     enum class Face : u8 { TOP, BOTTOM, RIGHT, LEFT, FRONT, BACK };
 
     class Block {
     protected:
-        i32 base_texture_layer = 0;
+        i32 base_texture_layer = 0dw;
 
     public:
         virtual ~Block();
-        virtual i32 get_texture_layer(Face face) const = 0;
-        virtual Set<u32> init_tags();
-        virtual Dict<u32, Str> init_metadatas();
+        virtual auto get_texture_layer(Face face) const -> i32 = 0;
+        virtual auto init_tags() -> std::unordered_set<u32>;
+        virtual auto init_metadatas() -> std::unordered_map<u32, std::string>;
 
-        friend void atlas_texture::build_texture_array();
+        friend auto atlas_texture::build_texture_array() -> void;
     };
 
-    struct Block1F : Block { i32 get_texture_layer(Face face) const override final; };
-    struct Block3F : Block { i32 get_texture_layer(Face face) const override final; };
-    struct Block6F : Block { i32 get_texture_layer(Face face) const override final; };
-    struct ComplexBlock : Block { i32 get_texture_layer(Face face) const override final; };
+    struct Block1F : Block { auto get_texture_layer(Face face) const -> i32 override final; };
+    struct Block3F : Block { auto get_texture_layer(Face face) const -> i32 override final; };
+    struct Block6F : Block { auto get_texture_layer(Face face) const -> i32 override final; };
+    struct ComplexBlock : Block { auto get_texture_layer(Face face) const -> i32 override final; };
 
     struct BlockEntry final {
         Ref<Texture2D> texture = nullptr;
-        Ptr<Block> block = nullptr;
         Ref<Mesh> mesh;
-        Str name;
+        std::unique_ptr<Block> block = nullptr;
+        std::string name;
 
-        BlockEntry(Ptr<Block>&& b, Str const& n, Ref<Texture2D> const& t, Ref<Mesh> const& m);
+        BlockEntry(std::unique_ptr<Block> b, std::string_view n, Ref<Texture2D> const& t, Ref<Mesh> const& m);
     };
 
     namespace block_registry {
-        inline List<BlockEntry> registry;
-        inline Dict<Str, u32> name2id;
+        inline auto registry = std::vector<BlockEntry>{};
+        inline auto name2id = std::unordered_map<std::string, u32, string_hash, std::equal_to<>>();
 
         template <typename T>
         requires std::derived_from<T, Block>
-        void register_block(Str const& name, char const* path) {
-            Ref<Texture2D> texture = nullptr;
-            Ref<Mesh> mesh = nullptr;
+        auto register_block(std::string_view name, std::string_view path) -> void {
+            auto texture = Ref<Texture2D>();
+            auto mesh = Ref<Mesh>();
 
             if constexpr (std::derived_from<T, Block1F>) {
                 texture = asset_loader::load_block_texture(path, FaceCount::ONE);
@@ -84,24 +78,24 @@ export namespace craftbuild {
                 texture = asset_loader::load_block_texture(path, FaceCount::SIX);
             }
             else if constexpr (std::derived_from<T, ComplexBlock>) {
-                Ref<PackedScene> glb_model = asset_loader::load_block_model(path);
+                auto glb_model = asset_loader::load_block_model(path);
 
                 if (glb_model.is_valid()) {
-                    Node* root = glb_model->instantiate();
-                    TypedArray<Node> mesh_children = root->find_children("*", "MeshInstance3D", true, false);
-                    MeshInstance3D* mesh_inst = mesh_children.is_empty() ? nullptr : Object::cast_to<MeshInstance3D>(mesh_children[0]);
+                    auto root = glb_model->instantiate();
+                    auto mesh_children = root->find_children("*", "MeshInstance3D", true, false);
+                    auto mesh_inst = mesh_children.is_empty() ? nullptr : Object::cast_to<MeshInstance3D>(mesh_children[0]);
 
                     mesh = mesh_inst->get_mesh();
                 }
             }
 
-            registry.emplace(new Obj<T>(), name, texture, mesh);
-            name2id[name] = u32(len(registry) - 1);
+            registry.emplace_back(std::make_unique<T>(), name, texture, mesh);
+            name2id[std::string(name)] = u32(registry.size() - 1);
         }
 
-        Block& get_block(u32 block_id);
-        Str get_name(u32 block_id);
-        u32 get_id(Str const& block_name);
-        bool has_block(Str const& block_name);
+        auto get_block(u32 block_id) -> Block&;
+        auto get_name(u32 block_id) -> std::string&;
+        auto get_id(std::string_view block_name) -> u32;
+        auto has_block(std::string_view block_name) -> bool;
     }
 }
