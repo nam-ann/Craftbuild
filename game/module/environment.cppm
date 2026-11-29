@@ -39,7 +39,7 @@ export namespace craftbuild {
         GDCLASS(Sun, DirectionalLight3D)
 
         f32 day_angle = -0.8f;
-        f32 day_speed = 0.0005f;
+        f32 day_speed = 0.001f;
         f32 applied_angle = -1.0f;
 
         CraftSky* craft_sky = nullptr;

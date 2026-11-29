@@ -22,5 +22,6 @@ export namespace craftbuild {
         auto execute_set_block(std::vector<std::string> const& args) -> std::string;
         auto execute_fill(std::vector<std::string> const& args) -> std::string;
         auto execute_give(std::vector<std::string> const& args) -> std::string;
+        auto execute_time(std::vector<std::string> const& args) -> std::string;
     };
 }

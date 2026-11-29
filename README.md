@@ -36,4 +36,4 @@ Minecraft is a trademark of Mojang Studios. This project is not affiliated with,
 # Support
 If you find this project useful, please consider giving it a star on GitHub. Thank you! :)
 
-<img width="1908" height="783" alt="craftbuild" src="https://github.com/user-attachments/assets/8922eb81-91cd-4b7e-8c94-ed2f618442f3" />
+<img width="1147" height="652" alt="image" src="https://github.com/user-attachments/assets/7087c552-e3f1-48c0-b053-5e7276ad2862" />

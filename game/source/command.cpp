@@ -16,7 +16,7 @@ namespace craftbuild {
         return str.substr(first, last - first + 1);
     }
 
-    static inline auto tokenize_with_quotes(std::string_view input) -> std::vector<std::string> {
+    static inline auto tokenize(std::string_view input) -> std::vector<std::string> {
         auto tokens = std::vector<std::string>{};
         auto current_token = ""s;
         bool in_quotes = false;
@@ -58,12 +58,13 @@ namespace craftbuild {
         auto const cmd = trim(command_line);
         if (cmd.empty()) return "";
 
-        auto const parts = tokenize_with_quotes(cmd);
+        auto const parts = tokenize(cmd);
         if (parts.empty()) return "";
 
         if (parts[0] == "set_block") return execute_set_block(parts);
         else if (parts[0] == "fill") return execute_fill(parts);
         else if (parts[0] == "give") return execute_give(parts);
+        else if (parts[0] == "time") return execute_time(parts);
         else {
             auto const output ="Invalid command: {}"f(parts[0]);
             log<LogType::ERROR>(output);
@@ -72,8 +73,9 @@ namespace craftbuild {
     }
 
     auto CommandInterpreter::execute_set_block(std::vector<std::string> const& args) -> std::string {
-        auto world = static_cast<World*>(world_ptr);
-        if (not world) return "";
+        if (not world_ptr) return "";
+
+        auto const world = static_cast<World*>(world_ptr);
         auto output = ""s;
 
         if (args.size() < 5) {
@@ -113,8 +115,9 @@ namespace craftbuild {
     }
 
     auto CommandInterpreter::execute_fill(std::vector<std::string> const& args) -> std::string {
-        auto world = static_cast<World*>(world_ptr);
-        if (not world) return "";
+        if (not world_ptr) return "";
+
+        auto const world = static_cast<World*>(world_ptr);
         auto output = ""s;
 
         if (args.size() < 8) {
@@ -173,8 +176,9 @@ namespace craftbuild {
     }
 
     auto CommandInterpreter::execute_give(std::vector<std::string> const& args) -> std::string {
-        auto world = static_cast<World*>(world_ptr);
-        if (not world) return "";
+        if (not world_ptr) return "";
+
+        auto const world = static_cast<World*>(world_ptr);
         auto output = ""s;
 
         if (args.size() < 3) {
@@ -216,5 +220,41 @@ namespace craftbuild {
         output = "Gave {} {} {} (s)"f(args[1], amount, args[2]);
         log<LogType::INFO>(output);
         return output;
+    }
+
+    auto CommandInterpreter::execute_time(std::vector<std::string> const& args) -> std::string {
+        /*
+        if (not world_ptr) return "";
+
+        auto const world = static_cast<World*>(world_ptr);
+        auto const sun = world->get_node<Sun>("CraftSky");
+        auto output = ""s;
+        
+        if (args.size() < 3) {
+            output = "Must fill atleast (what when)";
+            log<LogType::ERROR>(output);
+            return output;
+        }
+
+        if (args[1] == "set") {
+            try {
+                auto const angle = std::stof(args[2]);
+                sun->set_time(angle);
+            }
+            catch (std::exception const&) {
+                if (args[2] == "morning") sun->set_time(2.78f);
+                else if (args[2] == "day") sun->set_time(3.14f);
+                else if (args[2] == "noon") sun->set_time(4.20f);
+                else if (args[2] == "afternoon") sun->set_time(5.20f);
+                else if (args[2] == "night") sun->set_time(0.0f);
+                else if (args[2] == "midnight") sun->set_time(1.20f);
+            }
+
+            output = "Set time to {}"f(args[2]);
+        }
+
+        return output;
+        */
+        return "";
     }
 }

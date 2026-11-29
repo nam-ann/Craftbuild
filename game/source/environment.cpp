@@ -7,6 +7,7 @@ DISABLE_WARNING
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/classes/sky.hpp>
+#include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/environment.hpp>
@@ -122,13 +123,18 @@ namespace craftbuild {
         disc = memnew(MeshInstance3D);
         disc->set_name("SunDisc");
 
+        auto const parent = get_parent();
+        auto const player = parent->get_node<Node3D>("Player");
+
+        craft_sky = parent->get_node<CraftSky>("CraftSky");
+
         auto quad = Ref<QuadMesh>();
         quad.instantiate();
         quad->set_size(Pos2D(1024.0fz, 1024.0fz));
         disc->set_mesh(quad);
 
         disc->set_position(Pos3D(0.0fz, 0.0fz, 1600.0fz));
-        disc->look_at(Pos3D(0.0fz, 0.0fz, 0.0fz), get_global_transform().basis.get_column(1), true);
+        disc->look_at(player->get_global_position(), get_global_transform().basis.get_column(1), true);
         disc->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
 
         auto mat = Ref<StandardMaterial3D>();
@@ -147,9 +153,6 @@ namespace craftbuild {
         disc->set_surface_override_material(0, mat);
 
         add_child(disc);
-
-        craft_sky = get_parent()->get_node<CraftSky>("CraftSky");
-        applied_angle = -1.0f;
     }
 
     auto Sun::_process(f64 delta) -> void {
