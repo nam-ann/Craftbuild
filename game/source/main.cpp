@@ -114,8 +114,8 @@ namespace craftbuild {
     }
 
     auto Main::_process(f64 delta) -> void {
+        if (not player_ptr) return;
         auto player = static_cast<Player*>(player_ptr);
-        if (not player) return;
 
 		auto const player_pos = player->get_global_position();
         player_x.store(player_pos.x, std::memory_order::relaxed);

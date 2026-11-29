@@ -79,7 +79,7 @@ namespace craftbuild {
     auto Player::_process(f64 delta) -> void {
         auto world = static_cast<Main*>(world_ptr);
         if (not world) return;
-        if (world->pausing.load(std::memory_order_relaxed)) return;
+        if (world->pausing.load(std::memory_order::relaxed)) return;
 
         hit = raycast_block();
         if (hit.is_empty()) {
