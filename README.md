@@ -39,3 +39,4 @@ Minecraft is a trademark of Mojang Studios. This project is not affiliated with,
 If you find this project playfull, please consider giving it a star on GitHub. Thank you! :)
 
 <img width="1147" height="652" alt="image" src="https://github.com/user-attachments/assets/7087c552-e3f1-48c0-b053-5e7276ad2862" />
+<img width="1152" height="605" alt="image" src="https://github.com/user-attachments/assets/170addae-cc73-4c20-a571-84ffc3fa12d8" />
