@@ -18,6 +18,8 @@ namespace craftbuild {
     }
 
     ThreadPool::ThreadPool(usize n) {
+        workers.reserve(n);
+
         for (usize i : std::views::iota(0uz, n)) {
             workers.emplace_back([this, i](std::stop_token stop) {
                 while (true) {
@@ -33,9 +35,9 @@ namespace craftbuild {
                     }
                     task(i);
                 }
-            });
+            }, src.get_token());
         }
     }
 
-    ThreadPool::~ThreadPool() { cv.notify_all(); }
+    ThreadPool::~ThreadPool() { src.request_stop(); cv.notify_all(); }
 }

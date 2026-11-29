@@ -18,11 +18,12 @@ export namespace craftbuild {
     concept ThreadPoolCallable = requires (T t, usize i) { t(i); };
 
     class ThreadPool final {
+        std::condition_variable cv;
+        std::stop_source src;
+        mutable std::mutex mutex;
+
         std::vector<std::jthread> workers;
         std::queue<std::function<void(usize)>> tasks;
-
-        mutable std::mutex mutex;
-        std::condition_variable cv;
 
     public:
         ThreadPool(usize n);
