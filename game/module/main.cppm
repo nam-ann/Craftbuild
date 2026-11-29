@@ -17,6 +17,7 @@ export module game.main;
 import std;
 
 import misc.pos;
+import misc.raii;
 import misc.string;
 import misc.number;
 import game.core;

@@ -140,6 +140,7 @@ namespace craftbuild {
         }
         else {
             if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
+                last_sent_pos = player_pos;
                 server_ptr->update(player_name, player_pos);
             }
 
@@ -155,7 +156,7 @@ namespace craftbuild {
             }
         }
 
-        static auto deferred_chunks = std::vector<Pos2D<i32>>{};
+        static constinit auto deferred_chunks = std::vector<Pos2D<i32>>{};
 
         static auto vertices = PackedVector3Array();
         static auto normals = PackedVector3Array();
@@ -165,26 +166,27 @@ namespace craftbuild {
 
         static auto total_collision_faces = PackedVector3Array();
 
-        static constexpr auto max_updates = 8;
+        static constexpr auto max_updates = 6;
         auto updates_this_frame = 0;
 
-        auto upload = [&](std::vector<Pos2D<i32>>& chunks_to_upload) {
+        auto upload = [&](std::vector<Pos2D<i32>>& chunks_to_upload) -> Pos2D<i32>* {
             for (auto& chunk_pos : chunks_to_upload) {
-                if (updates_this_frame >= max_updates) {
-                    deferred_chunks.push_back(chunk_pos);
-                    continue;
-                }
+                if (updates_this_frame >= max_updates) return &chunk_pos;
 
                 auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
 
                 auto chunk_data_ptr = std::unique_ptr<MeshesData>();
                 {
                     auto const lock = std::lock_guard(chunk_render.mesh_mutex);
-                    if (chunk_render.pending_meshes_data) chunk_data_ptr.swap(chunk_render.pending_meshes_data);
+                    if (not chunk_render.pending_meshes_data) continue;
+
+                    chunk_data_ptr.swap(chunk_render.pending_meshes_data);
                 }
 
-                if (not chunk_data_ptr) continue;
                 auto& chunk_data = *chunk_data_ptr;
+                auto const _ = RAII([&updates_this_frame] { ++updates_this_frame; });
+
+                total_collision_faces.clear();
 
                 for (auto sub_idx : std::views::iota(0, 4)) {
                     auto& data = chunk_data[sub_idx];
@@ -223,10 +225,7 @@ namespace craftbuild {
                         std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
                     }
 
-                    if (data.complex_instance.empty()) {
-                        ++updates_this_frame;
-                        continue;
-                    }
+                    if (data.complex_instance.empty()) continue;
 
                     if (not chunk_render.mesh_instances[sub_idx]) update_chunk_mesh(chunk_render, chunk_pos, nullptr, sub_idx);
                     if (not chunk_render.dynamic_body) {
@@ -281,12 +280,17 @@ namespace craftbuild {
                 if (not total_collision_faces.is_empty()) {
                     create_chunk_collision(chunk_render, total_collision_faces);
                 }
-
-                ++updates_this_frame;
             }
+
+            return nullptr;
         };
 
-        upload(deferred_chunks);
+        if (auto stopped = upload(deferred_chunks)) {
+            deferred_chunks.erase(deferred_chunks.begin(), deferred_chunks.begin() + (stopped - deferred_chunks.data()));
+            return;
+        }
+
+        deferred_chunks.clear();
 
         for (auto&& [queue, mutex] : std::views::zip(ready_chunk_queues, ready_chunk_queues_mutexes)) {
             auto chunks_to_upload = std::vector<Pos2D<i32>>{};
@@ -295,7 +299,10 @@ namespace craftbuild {
                 queue.swap(chunks_to_upload);
             }
 
-            upload(chunks_to_upload);
+            if (auto stopped = upload(chunks_to_upload)) {
+                deferred_chunks.append_range(std::ranges::subrange(chunks_to_upload.begin(), chunks_to_upload.begin() + (stopped - chunks_to_upload.data())));
+                return;
+            }
         }
     }
 
