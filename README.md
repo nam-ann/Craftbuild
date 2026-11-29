@@ -1,10 +1,8 @@
 <img width="1717" height="916" alt="logo" src="https://github.com/user-attachments/assets/0b83a353-046e-427b-b10b-e7ff6a83c5cb" />
-<p align=center>
-Created by nam-ann using C++23 and Godot 4.7 :game_die:
-</p>
+<p align=center>Created by nam-ann using C++23 and Godot 4.8 :game_die:</p>
 
 # Craftbuild
-A Minecraft-like Voxel game made with C++23 and Godot.
+A Minecraft-like Voxel game made with C++23 and Godot 4.8.
 
 # Status
 Indev
@@ -15,18 +13,22 @@ Indev
 - Save/Load world
 - Collision, Camera, Skin
 - Break/place block
-- Menu
+- Menu screen
 - Pause screen
 - Setting screen
 - Multi-threading
-- Greedy meshing, texture LOD
-- Chat
+- Greedy meshing
+- Chat/Command
+
+# About to release
+- Sun/Fog
+- Hotbar
+- Multiplayer and networking
 
 # Coming soon
-- Hotbar
 - Cloud
 - Weather
-- Multiplayer and networking
+- Third-person
 
 # Credits
 Some assets are derived from Minecraft.
@@ -34,6 +36,6 @@ Minecraft © Mojang Studios. All rights reserved.
 Minecraft is a trademark of Mojang Studios. This project is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft.
 
 # Support
-If you find this project useful, please consider giving it a star on GitHub. Thank you! :)
+If you find this project playfull, please consider giving it a star on GitHub. Thank you! :)
 
 <img width="1147" height="652" alt="image" src="https://github.com/user-attachments/assets/7087c552-e3f1-48c0-b053-5e7276ad2862" />
