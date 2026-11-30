@@ -18,14 +18,14 @@ func _ready() -> void:
 		set_seed_and_world_name(Global.world_seed, Global.world_name)
 		set_render_distance(int(Global.render_distance))
 		
-		singleplayer()
+		init()
+		init_singleplayer()
 	else:
 		var parts: PackedStringArray = Global.server_socket.split(":")
 		set_server_socket(parts[0], int(parts[1]))
 		
-		multiplayer()
-		
-	init()
+		init()
+		init_multiplayer()
 
 func _input(_event):
 	if Input.is_action_just_pressed("enter"):
