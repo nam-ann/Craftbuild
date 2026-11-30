@@ -8,8 +8,10 @@ DISABLE_WARNING
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/classes/sky.hpp>
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/quad_mesh.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
@@ -30,8 +32,31 @@ namespace craftbuild {
     static constexpr auto BG_ENERGY = 1.0f;
 
     static constexpr auto SHADOW_DISTANCE = 292.0f;
-    static constexpr auto FOG_BEGIN_RATIO = 6.65f;
-    static constexpr auto FOG_END_RATIO = 16.95f;
+    static constexpr auto FOG_BEGIN_RATIO = 0.4f;
+    static constexpr auto FOG_END_RATIO = 1.0f;
+
+    static constexpr auto CLOUD_HEIGHT = 256.0fz;
+    static constexpr auto CLOUD_THICKNESS = 4.0fz;
+    static constexpr auto CLOUD_SHADER = "res://assets/shaders/cloud.gdshader"fs;
+
+    auto CraftSky::create_cloud_material() -> void {
+        static auto g_cloud_shader = to_gstring(CLOUD_SHADER);
+
+        auto shader = Ref<Shader>();
+        shader.instantiate();
+
+        if (FileAccess::file_exists(g_cloud_shader)) {
+            auto const file = FileAccess::open(g_cloud_shader, FileAccess::READ);
+
+            if (file.is_valid()) shader->set_code(file->get_as_text());
+            else log<LogType::ERROR>("Failed to open shader file at: {}"f(CLOUD_SHADER));
+        }
+        else log<LogType::ERROR>("Shader file not found at: {}"f(CLOUD_SHADER));
+
+        cloud_material.instantiate();
+        cloud_material->set_shader(shader);
+        cloud_material->set_render_priority(1);
+    }
 
     auto CraftSky::_ready() -> void {
         sky_material.instantiate();
@@ -75,14 +100,36 @@ namespace craftbuild {
         environment->set_fog_light_energy(SKY_ENERGY * BG_ENERGY);
         environment->set_fog_sky_affect(0.0f);
 
+        create_cloud_material();
+
+        auto const cloud_size = render_distance * 16 * 3.0f;
+
+        auto box = Ref<BoxMesh>();
+        box.instantiate();
+        box->set_size(Pos3D(cloud_size, CLOUD_THICKNESS, cloud_size));
+        box->set_material(cloud_material);
+
+        cloud_material->set_shader_parameter("cloud_thickness", CLOUD_THICKNESS);
+        cloud_material->set_shader_parameter("cloud_radius", cloud_size * 0.5f);
+
+        auto clouds = memnew(MeshInstance3D);
+        clouds->set_name("Clouds");
+        clouds->set_mesh(box);
+        clouds->set_position(Pos3D(0.0fz, CLOUD_HEIGHT, 0.0fz));
+        clouds->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        clouds->set_extra_cull_margin(16384.0f);
+        add_child(clouds);
+
         reset_fog_distance();
         set_time_of_day(1.0f);
         set_environment(environment);
     }
 
     auto CraftSky::reset_fog_distance() -> void {
-        environment->set_fog_depth_begin(render_distance * FOG_BEGIN_RATIO);
-        environment->set_fog_depth_end(render_distance * FOG_END_RATIO);
+        auto const block_distance = render_distance * 16;
+
+        environment->set_fog_depth_begin(block_distance * FOG_BEGIN_RATIO);
+        environment->set_fog_depth_end(block_distance * FOG_END_RATIO);
     }
 
     auto CraftSky::set_time_of_day(f32 sun_height) -> void {
@@ -99,6 +146,13 @@ namespace craftbuild {
         sky_material->set_sky_horizon_color(horizon);
         sky_material->set_ground_horizon_color(horizon);
         sky_material->set_ground_bottom_color(ground);
+
+        environment->set_fog_light_color(horizon);
+        environment->set_ambient_light_sky_contribution(Math::lerp(0.4f, 1.0f, day));
+        environment->set_ambient_light_energy(Math::lerp(0.6f, 0.4f, day));
+
+        auto const cloud = Color(0.12f, 0.15f, 0.25f).lerp(Color(1.00f, 1.00f, 1.00f), day).lerp(Color(1.00f, 0.74f, 0.62f), dusk * 0.7f);
+        if (cloud_material.is_valid()) cloud_material->set_shader_parameter("cloud_color", cloud);
 
         environment->set_fog_light_color(horizon);
         environment->set_ambient_light_sky_contribution(Math::lerp(0.4f, 1.0f, day));
@@ -120,18 +174,20 @@ namespace craftbuild {
         set_param(Light3D::PARAM_SHADOW_BIAS, 0.05f);
         set_param(Light3D::PARAM_SHADOW_NORMAL_BIAS, 1.2f);
 
-        disc = memnew(MeshInstance3D);
-        disc->set_name("SunDisc");
-
         auto const parent = get_parent();
         auto const player = parent->get_node<Node3D>("Player");
 
         craft_sky = parent->get_node<CraftSky>("CraftSky");
 
+        disc = memnew(MeshInstance3D);
+        disc->set_name("SunDisc");
+
         auto quad = Ref<QuadMesh>();
         quad.instantiate();
         quad->set_size(Pos2D(1024.0fz, 1024.0fz));
         disc->set_mesh(quad);
+
+        add_child(disc);
 
         disc->set_position(Pos3D(0.0fz, 0.0fz, 1600.0fz));
         disc->look_at(player->get_global_position(), get_global_transform().basis.get_column(1), true);
@@ -151,8 +207,6 @@ namespace craftbuild {
         if (tex.is_valid()) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex);
 
         disc->set_surface_override_material(0, mat);
-
-        add_child(disc);
     }
 
     auto Sun::_process(f64 delta) -> void {

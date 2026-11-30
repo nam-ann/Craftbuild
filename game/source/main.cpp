@@ -37,6 +37,10 @@ using namespace std::literals;
 namespace std { namespace views = ranges::views; }
 
 namespace craftbuild {
+    static constexpr auto VOXEL_SHADER = "res://assets/shaders/visual.gdshader"fs;
+    static constexpr auto MAX_UPLOADS = 6;
+    static constexpr auto NEIGHBOR_OFFSETS = std::array{ Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1) };
+
     auto Main::_ready() -> void {
         start_log_thread();
 
@@ -158,21 +162,22 @@ namespace craftbuild {
 
         static constinit auto deferred_chunks = std::vector<Pos2D<i32>>{};
 
-        static auto vertices = PackedVector3Array();
-        static auto normals = PackedVector3Array();
-        static auto indices = PackedInt32Array();
-        static auto uvs = PackedVector2Array();
-        static auto uvs_layer = PackedVector2Array();
+        enum class UploadState { MORE, REMAIN, ENOUGH };
 
-        static auto total_collision_faces = PackedVector3Array();
+        auto upload = [this](std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState {
+            static auto vertices = PackedVector3Array();
+            static auto normals = PackedVector3Array();
+            static auto indices = PackedInt32Array();
+            static auto uvs = PackedVector2Array();
+            static auto uvs_layer = PackedVector2Array();
 
-        static constexpr auto max_updates = 6;
-        auto updates_this_frame = 0;
+            static auto total_collision_faces = PackedVector3Array();
 
-        auto upload = [&](std::vector<Pos2D<i32>>& chunks_to_upload) -> Pos2D<i32>* {
-            for (auto& chunk_pos : chunks_to_upload) {
-                if (updates_this_frame >= max_updates) return &chunk_pos;
+            auto const rng = chunks_to_upload.size() <= MAX_UPLOADS
+                ? std::ranges::subrange(chunks_to_upload)
+                : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
+            for (auto& chunk_pos : rng) {
                 auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
 
                 auto chunk_data_ptr = std::unique_ptr<MeshesData>();
@@ -184,8 +189,6 @@ namespace craftbuild {
                 }
 
                 auto& chunk_data = *chunk_data_ptr;
-                auto const _ = RAII([&updates_this_frame] { ++updates_this_frame; });
-
                 total_collision_faces.clear();
 
                 for (auto sub_idx : std::views::iota(0, 4)) {
@@ -282,11 +285,17 @@ namespace craftbuild {
                 }
             }
 
-            return nullptr;
+            return chunks_to_upload.size() == MAX_UPLOADS
+                ? UploadState::ENOUGH : chunks_to_upload.size() > MAX_UPLOADS
+                ? UploadState::REMAIN : UploadState::MORE;
         };
 
-        if (auto stopped = upload(deferred_chunks)) {
-            deferred_chunks.erase(deferred_chunks.begin(), deferred_chunks.begin() + (stopped - deferred_chunks.data()));
+        auto const state = upload(deferred_chunks);
+        switch (state) {
+        case UploadState::MORE: break;
+        case UploadState::ENOUGH: return;
+        case UploadState::REMAIN:
+            deferred_chunks.erase(deferred_chunks.begin(), deferred_chunks.begin() + 6);
             return;
         }
 
@@ -299,8 +308,12 @@ namespace craftbuild {
                 queue.swap(chunks_to_upload);
             }
 
-            if (auto stopped = upload(chunks_to_upload)) {
-                deferred_chunks.append_range(std::ranges::subrange(chunks_to_upload.begin(), chunks_to_upload.begin() + (stopped - chunks_to_upload.data())));
+            auto const state = upload(chunks_to_upload);
+            switch (state) {
+            case UploadState::MORE: break;
+            case UploadState::ENOUGH: return;
+            case UploadState::REMAIN:
+                deferred_chunks.append_range(chunks_to_upload | std::views::drop(6));
                 return;
             }
         }
@@ -328,19 +341,18 @@ namespace craftbuild {
     auto Main::init_multiplayer() -> void { start_network_thread(); }
 
     auto Main::setup_voxel_material() -> void {
-        static constexpr auto shader_path = "res://assets/shaders/visual.gdshader"fs;
-        static auto const g_shader_path = to_gstring(shader_path);
+        static auto const g_voxel_shader = to_gstring(VOXEL_SHADER);
 
         auto shader = Ref<Shader>();
         shader.instantiate();
 
-        if (FileAccess::file_exists(g_shader_path)) {
-            auto const file = FileAccess::open(g_shader_path, FileAccess::READ);
+        if (FileAccess::file_exists(g_voxel_shader)) {
+            auto const file = FileAccess::open(g_voxel_shader, FileAccess::READ);
 
             if (file.is_valid()) shader->set_code(file->get_as_text());
-			else log<LogType::ERROR>("Failed to open shader file at: {}"f(shader_path));
+			else log<LogType::ERROR>("Failed to open shader file at: {}"f(VOXEL_SHADER));
         }
-        else log<LogType::ERROR>("Shader file not found at: {}"f(shader_path));
+        else log<LogType::ERROR>("Shader file not found at: {}"f(VOXEL_SHADER));
 
         world_material = Ref<ShaderMaterial>();
         world_material.instantiate();
@@ -605,8 +617,7 @@ namespace craftbuild {
                             chunk.generated.store(true, std::memory_order::release);
                             chunk.dirty.store(true, std::memory_order::release);
 
-                            static constexpr auto offsets = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
-                            for (auto& o : offsets) {
+                            for (auto const& o : NEIGHBOR_OFFSETS) {
                                 auto n = get_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
                                 if (n and n->generated.load(std::memory_order::acquire)) n->dirty.store(true);
                             }

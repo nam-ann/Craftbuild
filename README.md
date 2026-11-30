@@ -21,12 +21,11 @@ Indev
 - Chat/Command
 
 # About to release
-- Sun/Fog
+- Sun/Fog/Cloud
 - Hotbar
 - Multiplayer and networking
 
 # Coming soon
-- Cloud
 - Weather
 - Third-person
 

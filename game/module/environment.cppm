@@ -4,6 +4,7 @@ module;
 
 DISABLE_WARNING
 #include <godot_cpp/classes/environment.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -16,6 +17,7 @@ import misc.pos;
 import misc.string;
 import misc.number;
 import game.core;
+import game.logger;
 
 using namespace godot;
 
@@ -24,11 +26,13 @@ export namespace craftbuild {
         GDCLASS(CraftSky, WorldEnvironment)
 
         Ref<Environment> environment;
+        Ref<ShaderMaterial> cloud_material;
         Ref<ProceduralSkyMaterial> sky_material;
 
     public:
         auto _ready() -> void override;
 
+        auto create_cloud_material() -> void;
         auto set_time_of_day(f32 sun_height) -> void;
         auto reset_fog_distance() -> void;
 
