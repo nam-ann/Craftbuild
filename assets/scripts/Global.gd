@@ -14,7 +14,29 @@ const server_list: String = "user://game/server_list.json"
 
 var stack_scene: Array[String] = []
 
+var popup_scene: CanvasLayer = null
+var stack_popup_scene: Array[Node] = []
+
+func popup(scene: PackedScene) -> void:
+	if not popup_scene:
+		var dimmer = ColorRect.new()
+		dimmer.color = Color(0.0, 0.0, 0.0, 0.55)
+		dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+		dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		
+		popup_scene = CanvasLayer.new()
+		popup_scene.add_child(dimmer)
+		add_child(popup_scene)
+	else:
+		stack_popup_scene.push_back(popup_scene.get_children().pop_back())
+	
+	popup_scene.add_child(scene.instantiate())
+
 func go_to(path: String):
+	if popup_scene:
+		for scene in stack_popup_scene: scene.queue_free()
+		popup_scene.queue_free()
+		
 	stack_scene.push_back(get_tree().current_scene.scene_file_path)
 	get_tree().change_scene_to_file(path)
 	
@@ -22,5 +44,13 @@ func teleport_to(path: String):
 	get_tree().change_scene_to_file(path)
 
 func ret_last_scene():
+	if popup_scene:
+		if stack_popup_scene.is_empty():
+			popup_scene.queue_free()
+		else:
+			popup_scene.get_children().pop_back().queue_free()
+			popup_scene.add_child(stack_popup_scene.pop_back())
+		return
+	
 	if stack_scene.is_empty(): return
 	get_tree().change_scene_to_file(stack_scene.pop_back())

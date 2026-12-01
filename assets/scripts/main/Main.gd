@@ -1,10 +1,9 @@
 extends Main
 
-@onready var pause_btn = $ResumeBtn
-@onready var leave_btn = $LeaveBtn
-@onready var setting_btn = $SettingBtn
 @onready var chat_box = $ChatBox
 @onready var output = $Output
+
+const resume_scene: PackedScene = preload("res://scenes/pause.tscn")
 
 var pausing = true
 var chat_history = [""]
@@ -26,6 +25,8 @@ func _ready() -> void:
 		
 		init()
 		init_multiplayer()
+	
+	pause()
 
 func _input(_event):
 	if Input.is_action_just_pressed("enter"):
@@ -73,15 +74,11 @@ func _on_chat_output(msg: String):
 	output.text += msg + "\n"
 
 func pause():
-	pause_btn.visible = true
-	leave_btn.visible = true
-	setting_btn.visible = true
+	Global.popup(resume_scene)
 	pausing = true
 	pause_game()
 
 func resume():
-	pause_btn.visible = false
-	leave_btn.visible = false
-	setting_btn.visible = false
+	Global.ret_last_scene()
 	pausing = false
 	resume_game()

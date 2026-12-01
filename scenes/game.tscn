@@ -2,50 +2,56 @@
 
 [ext_resource type="Script" uid="uid://rfbej7xfj0am" path="res://assets/scripts/main/Main.gd" id="1_iywne"]
 [ext_resource type="Texture2D" uid="uid://cr636nlqo7j20" path="res://assets/textures/skin/creeper_boy.png" id="2_p57ef"]
-[ext_resource type="Script" uid="uid://tkffwo1ryjxb" path="res://assets/scripts/main/ResumeBtn.gd" id="3_u5sy4"]
-[ext_resource type="Script" uid="uid://cxmuhw4grh6rf" path="res://assets/scripts/SettingBtn.gd" id="4_gee14"]
-[ext_resource type="Script" uid="uid://c0ceo8cbu6ogd" path="res://assets/scripts/main/LeaveBtn.gd" id="5_0tnpc"]
 [ext_resource type="Texture2D" uid="uid://c1bmb8ftneuq8" path="res://assets/crosshair.png" id="6_p57ef"]
 [ext_resource type="Script" uid="uid://dd5j3xi5xp6gc" path="res://assets/scripts/main/FPSLabel.gd" id="7_u5sy4"]
 [ext_resource type="Script" uid="uid://ckf5eg0awt4ut" path="res://assets/scripts/main/PlayerPosLabel.gd" id="8_gee14"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gee14"]
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_iywne"]
 radius = 0.3
 height = 1.8
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0tnpc"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p57ef"]
 transparency = 4
 albedo_texture = ExtResource("2_p57ef")
 albedo_texture_force_srgb = true
 
-[sub_resource type="BoxMesh" id="BoxMesh_vtaks"]
+[sub_resource type="BoxMesh" id="BoxMesh_u5sy4"]
 size = Vector3(0.6, 2, 0.3)
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_kvpfn"]
-sky_top_color = Color(0, 0.85, 0.9, 1)
-sky_horizon_color = Color(0.45, 1, 1, 1)
-sky_curve = 0.18
-sky_energy_multiplier = 0.75
-ground_bottom_color = Color(0.08, 0.16, 0.18, 1)
-ground_horizon_color = Color(0.18, 0.3, 0.32, 1)
-ground_curve = 0.3
-ground_energy_multiplier = 0.18
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_gee14"]
+sky_top_color = Color(0.4, 0.69, 1, 1)
+sky_horizon_color = Color(0.8, 0.94000006, 1, 1)
+sky_curve = 0.35
+ground_bottom_color = Color(0.52, 0.64, 0.72, 1)
+ground_horizon_color = Color(0.8, 0.94000006, 1, 1)
+ground_curve = 0.1
 sun_angle_max = 14.0
 sun_curve = 0.08
 
-[sub_resource type="Sky" id="Sky_dinhu"]
-sky_material = SubResource("ProceduralSkyMaterial_kvpfn")
+[sub_resource type="Sky" id="Sky_0tnpc"]
+sky_material = SubResource("ProceduralSkyMaterial_gee14")
 process_mode = 3
 
-[sub_resource type="Environment" id="Environment_kvuet"]
+[sub_resource type="Environment" id="Environment_vtaks"]
 background_mode = 2
-background_energy_multiplier = 0.7
-sky = SubResource("Sky_dinhu")
+sky = SubResource("Sky_0tnpc")
 ambient_light_source = 3
-ambient_light_energy = 0.25
+ambient_light_color = Color(0.18, 0.22, 0.35, 1)
+ambient_light_energy = 0.4
 reflected_light_source = 2
-tonemap_mode = 3
-tonemap_exposure = 0.85
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.05
+glow_blend_mode = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.8, 0.94000006, 1, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 204.8
+fog_depth_end = 512.0
+adjustment_enabled = true
+adjustment_saturation = 1.08
 
 [node name="Main" type="Main" unique_id=1493251702]
 script = ExtResource("1_iywne")
@@ -56,7 +62,7 @@ velocity = Vector3(0, 0, 5)
 
 [node name="Shape" type="CollisionShape3D" parent="Player" unique_id=1808141800]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-shape = SubResource("CapsuleShape3D_gee14")
+shape = SubResource("CapsuleShape3D_iywne")
 
 [node name="Camera" type="Camera3D" parent="Player" unique_id=282328567]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
@@ -64,47 +70,8 @@ current = true
 
 [node name="Mesh" type="MeshInstance3D" parent="Player" unique_id=1273041936]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-material_override = SubResource("StandardMaterial3D_0tnpc")
-mesh = SubResource("BoxMesh_vtaks")
-
-[node name="ResumeBtn" type="Button" parent="." unique_id=1180982376]
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_top = -73.5
-offset_right = 205.0
-offset_bottom = -26.5
-grow_vertical = 2
-offset_transform_position = Vector2(1, 0)
-theme_override_font_sizes/font_size = 20
-text = "Resume"
-script = ExtResource("3_u5sy4")
-
-[node name="SettingBtn" type="Button" parent="." unique_id=1060459505]
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_top = -23.5
-offset_right = 205.0
-offset_bottom = 23.5
-grow_vertical = 2
-offset_transform_position = Vector2(1, 0)
-theme_override_font_sizes/font_size = 20
-text = "Setting"
-script = ExtResource("4_gee14")
-
-[node name="LeaveBtn" type="Button" parent="." unique_id=34333985]
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_top = 26.5
-offset_right = 205.0
-offset_bottom = 73.5
-grow_vertical = 2
-offset_transform_position = Vector2(1, 0)
-theme_override_font_sizes/font_size = 20
-text = "Leave"
-script = ExtResource("5_0tnpc")
+material_override = SubResource("StandardMaterial3D_p57ef")
+mesh = SubResource("BoxMesh_u5sy4")
 
 [node name="Hotbar 1" type="Panel" parent="." unique_id=1949350471]
 anchors_preset = 7
@@ -215,15 +182,20 @@ grow_horizontal = 2
 grow_vertical = 0
 
 [node name="Sun" type="Sun" parent="." unique_id=954182571]
-transform = Transform3D(0.73168886, 0.48867974, -0.47520864, 0, 0.69715613, 0.7169189, 0.6816388, -0.5245616, 0.5101013, 0, 0, 0)
-light_color = Color(1, 0.93, 0.78, 1)
-light_energy = 1.2
+transform = Transform3D(0.73168886, 0.47995627, -0.48401767, 0, 0.71007943, 0.7041211, 0.6816388, -0.5151976, 0.5195572, 0, 0, 0)
+light_color = Color(1, 0.96, 0.87, 1)
 light_indirect_energy = 0.55
 shadow_enabled = true
-directional_shadow_max_distance = 512.0
+shadow_bias = 0.05
+shadow_normal_bias = 1.2
+sky_mode = 1
+directional_shadow_split_1 = 0.08
+directional_shadow_blend_splits = true
+directional_shadow_fade_start = 0.85
+directional_shadow_max_distance = 292.0
 
 [node name="CraftSky" type="CraftSky" parent="." unique_id=117233425]
-environment = SubResource("Environment_kvuet")
+environment = SubResource("Environment_vtaks")
 
 [node name="Crosshair" type="TextureRect" parent="." unique_id=171843478]
 anchors_preset = 8

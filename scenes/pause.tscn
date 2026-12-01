@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://06dlf73ruhij"]
+
+[ext_resource type="Script" uid="uid://tkffwo1ryjxb" path="res://assets/scripts/pause/ResumeBtn.gd" id="1_m0klm"]
+[ext_resource type="Script" uid="uid://cxmuhw4grh6rf" path="res://assets/scripts/SettingBtn.gd" id="2_aicil"]
+[ext_resource type="Script" uid="uid://c0ceo8cbu6ogd" path="res://assets/scripts/pause/LeaveBtn.gd" id="3_jn4bt"]
+
+[node name="Pause" type="Control" unique_id=547582915]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ResumeBtn" type="Button" parent="." unique_id=2098058011]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -73.5
+offset_right = 205.0
+offset_bottom = -26.5
+grow_vertical = 2
+offset_transform_position = Vector2(1, 0)
+theme_override_font_sizes/font_size = 20
+text = "Resume"
+script = ExtResource("1_m0klm")
+
+[node name="SettingBtn" type="Button" parent="." unique_id=572404387]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -23.5
+offset_right = 205.0
+offset_bottom = 23.5
+grow_vertical = 2
+offset_transform_position = Vector2(1, 0)
+theme_override_font_sizes/font_size = 20
+text = "Setting"
+script = ExtResource("2_aicil")
+
+[node name="LeaveBtn" type="Button" parent="." unique_id=1049200283]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = 26.5
+offset_right = 205.0
+offset_bottom = 73.5
+grow_vertical = 2
+offset_transform_position = Vector2(1, 0)
+theme_override_font_sizes/font_size = 20
+text = "Leave"
+script = ExtResource("3_jn4bt")
