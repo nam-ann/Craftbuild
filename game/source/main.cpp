@@ -195,8 +195,6 @@ namespace craftbuild {
 		stop_src.request_stop();
         loop_cv.notify_all();
         save_userdata();
-
-		for (auto& [_, chunk_pair] : chunks) std::get<1>(chunk_pair).clear();
     }
 
     auto Main::init_singleplayer() -> void {
