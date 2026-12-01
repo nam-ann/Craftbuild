@@ -4,14 +4,15 @@ import std;
 
 import misc.string;
 import misc.number;
+import misc.jthread;
 
 export namespace craftbuild {
 	namespace thread_registry {
-		inline std::unordered_map<std::jthread::id, std::string> threads;
+		inline std::unordered_map<jthread::id, std::string> threads;
 		inline std::mutex threads_mutex;
 
         auto register_thread(std::string_view thread_name) -> void;
-        auto get_name(std::jthread::id const& thread_id) -> std::string;
+        auto get_name(jthread::id const& thread_id) -> std::string;
 	};
 
     template <typename T>
@@ -22,7 +23,7 @@ export namespace craftbuild {
         std::stop_source src;
         mutable std::mutex mutex;
 
-        std::vector<std::jthread> workers;
+        std::vector<jthread> workers;
         std::queue<std::function<void(usize)>> tasks;
 
     public:

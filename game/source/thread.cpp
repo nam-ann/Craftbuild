@@ -9,7 +9,7 @@ namespace craftbuild {
             threads[std::this_thread::get_id()] = thread_name;
         }
 
-        auto get_name(std::jthread::id const& thread_id) -> std::string {
+        auto get_name(jthread::id const& thread_id) -> std::string {
             auto const lock = std::lock_guard(threads_mutex);
             auto it = threads.find(thread_id);
             if (it == threads.end()) return "Main";
@@ -21,21 +21,21 @@ namespace craftbuild {
         workers.reserve(n);
 
         for (usize i : std::views::iota(0uz, n)) {
-            workers.emplace_back([this, i](std::stop_token stop) {
+            workers.emplace_back([this, i, st = src.get_token()] {
                 while (true) {
                     std::function<void(usize)> task;
                     {
                         auto lock = std::unique_lock(mutex);
-                        cv.wait(lock, [this, stop] { return stop.stop_requested() or not tasks.empty(); });
+                        cv.wait(lock, [this, st] { return st.stop_requested() or not tasks.empty(); });
 
-                        if (stop.stop_requested() and tasks.empty()) return;
+                        if (st.stop_requested() and tasks.empty()) return;
 
                         task.swap(tasks.front());
                         tasks.pop();
                     }
                     task(i);
                 }
-            }, src.get_token());
+            });
         }
     }
 

@@ -33,6 +33,8 @@ import game.main;
 import game.player.skin_manager;
 
 namespace craftbuild {
+    static constexpr auto SELECTION_BOX_SHADER = "res://assets/shaders/selection_box.gdshader"fs;
+
     auto Player::_ready() -> void {
         // Camera
         camera = get_node<Camera3D>("Camera");
@@ -243,21 +245,22 @@ namespace craftbuild {
 
                         auto const cx = i32(std::floor(f32(block_pos.x) / Chunk::WIDTH));
                         auto const cy = i32(std::floor(f32(block_pos.z) / Chunk::WIDTH));
-                        if (auto chunk = world->get_chunk(cx, cy)) {
-                            chunk->dirty.store(true, std::memory_order_release);
 
-                            auto mark_neighbor = [&](Pos2D<i32> offset) {
+                        if (auto chunk = world->get_chunk(cx, cy)) {
+                            chunk->dirty.store(true, std::memory_order::release);
+
+                            auto mark_neighbor = [&](Pos2D<i32> const& offset) {
                                 if (auto neighbor = world->get_chunk(cx + offset.x, cy + offset.y)) {
-                                    neighbor->dirty.store(true, std::memory_order_release);
+                                    neighbor->dirty.store(true, std::memory_order::release);
                                 }
                             };
 
-                            switch (block_pos.x) {
+                            switch (block_pos.x - cx * Chunk::WIDTH) {
                             case 0:                mark_neighbor({ -1, 0 }); break;
                             case Chunk::WIDTH - 1: mark_neighbor({ 1, 0 }); break;
                             }
 
-                            switch (block_pos.z) {
+                            switch (block_pos.z - cy * Chunk::WIDTH) {
                             case 0:                mark_neighbor({ 0, -1 }); break;
                             case Chunk::WIDTH - 1: mark_neighbor({ 0, 1 }); break;
                             }
@@ -314,21 +317,20 @@ namespace craftbuild {
         auto mat = Ref<ShaderMaterial>();
         mat.instantiate();
 
-        static constexpr auto shader_path = "res://assets/shaders/selection_box.gdshader"fs;
-        static auto g_shader_path = to_gstring(shader_path);
+        static auto g_selection_box_shader = to_gstring(SELECTION_BOX_SHADER);
 
         Ref<Shader> shader;
         shader.instantiate();
 
-        if (FileAccess::file_exists(g_shader_path)) {
-            auto file = FileAccess::open(g_shader_path, FileAccess::READ);
+        if (FileAccess::file_exists(g_selection_box_shader)) {
+            auto file = FileAccess::open(g_selection_box_shader, FileAccess::READ);
             if (file.is_valid()) {
                 auto shader_code = file->get_as_text();
                 shader->set_code(shader_code);
             }
-            else log<LogType::ERROR>("Failed to open shader file at: {}"f(shader_path));
+            else log<LogType::ERROR>("Failed to open shader file at: {}"f(SELECTION_BOX_SHADER));
         }
-        else log<LogType::ERROR>("Shader file not found at: {}"f(shader_path));
+        else log<LogType::ERROR>("Shader file not found at: {}"f(SELECTION_BOX_SHADER));
 
         mat->set_shader(shader);
         return mat;

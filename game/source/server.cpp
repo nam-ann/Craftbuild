@@ -214,17 +214,17 @@ namespace craftbuild {
         }
 
         clients.clear();
-        running.store(false, std::memory_order::release);
+        stop_src.request_stop();
     }
 
     auto Server::start_log_thread() -> void {
         if (log_thread.joinable()) return;
 
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Log");
             log<LogType::INFO>("Log thread started");
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not st.stop_requested()) {
                 LogQueue::flush();
                 std::this_thread::sleep_for(1s);
             }
@@ -232,6 +232,6 @@ namespace craftbuild {
             LogQueue::flush();
         };
 
-        log_thread = std::jthread(worker);
+        log_thread = jthread(worker);
     }
 }

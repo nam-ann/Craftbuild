@@ -41,7 +41,7 @@ namespace craftbuild {
     }
 
     World::~World() {
-        running.store(false, std::memory_order::relaxed);
+        stop_src.request_stop();
         loop_cv.notify_all();
         save_world("user://game/saves/{}"f(world_name));
     }
@@ -85,27 +85,27 @@ namespace craftbuild {
     auto World::start_redstone_thread() -> void {
         if (redstone_thread.joinable()) return;
 
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Redstone");
             log<LogType::INFO>("Redstone thread started");
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not st.stop_requested()) {
                 std::this_thread::sleep_for(10ms);
             }
         };
 
-        redstone_thread = std::jthread(worker);
+        redstone_thread = jthread(worker);
     }
 
     auto World::start_scheduler_thread() -> void {
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Terrain");
             log<LogType::INFO>("Terrain thread started");
 
             auto last_unload_time = std::chrono::steady_clock::now();
             current_player = online_players.begin();
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not st.stop_requested()) {
                 if (auto lock = std::shared_lock(player_mutex); online_players.empty()) {
                     lock.unlock();
                     std::this_thread::sleep_for(500ms);
@@ -136,7 +136,7 @@ namespace craftbuild {
             }
         };
 
-        scheduler_thread = std::jthread(worker);
+        scheduler_thread = jthread(worker);
     }
 
     auto World::submit_jobs(Pos3D<fsize> const& player) -> void {
@@ -160,10 +160,10 @@ namespace craftbuild {
                 pending_terrain_jobs.insert(chunk_pos);
             }
 
-            terrain_pool.enqueue([this, chunk_ptr](usize i) {
+            terrain_pool.enqueue([this, chunk_ptr, st = stop_src.get_token()](usize i) {
                 auto& chunk = *chunk_ptr;
 
-                if (running.load(std::memory_order::relaxed)) {
+                if (not st.stop_requested()) {
                     chunk.generate_terrain(world_seed.load(), noise);
 
                     static constexpr auto offsets = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};

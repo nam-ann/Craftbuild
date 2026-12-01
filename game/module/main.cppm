@@ -20,6 +20,7 @@ import misc.pos;
 import misc.raii;
 import misc.string;
 import misc.number;
+import misc.jthread;
 import game.core;
 import game.block;
 import game.world;
@@ -42,11 +43,15 @@ export namespace craftbuild {
     class Main final : public Node3D {
         GDCLASS(Main, Node3D)
 
-        std::array<std::vector<Pos2D<i32>>, 4> ready_chunk_queues;
-        mutable std::array<std::mutex, 4> ready_chunk_queues_mutexes;
+        enum class UploadState { MORE, REMAIN, ENOUGH };
+
+        std::stop_source stop_src;
 
         std::unordered_map<Pos2D<i32>, std::tuple<std::shared_ptr<Chunk>, ChunkRender>> chunks;
         mutable std::shared_mutex chunks_mutex;
+
+        std::array<std::vector<Pos2D<i32>>, 4> ready_chunk_queues;
+        mutable std::array<std::mutex, 4> ready_chunk_queues_mutexes;
 
         std::unordered_set<Pos2D<i32>> requested_chunks;
         mutable std::mutex requested_chunks_mutex;
@@ -60,14 +65,9 @@ export namespace craftbuild {
         void* player_ptr = nullptr;
         mutable std::shared_mutex player_mutex;
 
-        std::atomic<bool> running = true;
         std::atomic<fsize> player_x = 0.0fz;
         std::atomic<fsize> player_y = 0.0fz;
         std::atomic<fsize> player_z = 0.0fz;
-        std::jthread log_thread;
-        std::jthread network_thread;
-        std::jthread scheduler_thread;
-        ThreadPool mesh_pool = 4;
         std::unordered_set<Pos2D<i32>> pending_mesh_jobs;
         mutable std::mutex pending_jobs_mutex;
 
@@ -82,6 +82,11 @@ export namespace craftbuild {
         ReceiveQueue receive_queue;
 		std::unique_ptr<World> server_ptr;
 
+        jthread log_thread;
+        jthread network_thread;
+        jthread scheduler_thread;
+        ThreadPool mesh_pool = 4;
+
     public:
         auto _ready() -> void override;
         auto _process(f64 delta) -> void override;
@@ -95,6 +100,7 @@ export namespace craftbuild {
         auto start_network_thread() -> void;
         auto start_scheduler_thread() -> void;
         auto submit_jobs() -> void;
+		auto upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState;
         auto create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void;
         auto update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
         auto unload_distant_chunks() -> void;

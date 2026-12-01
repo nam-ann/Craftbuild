@@ -161,5 +161,8 @@
     <ClCompile Include="misc\multi_array.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="misc\jthread.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

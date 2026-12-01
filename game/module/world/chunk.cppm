@@ -69,7 +69,7 @@ export namespace craftbuild {
     };
 
     struct ChunkRender final {
-        std::array<MeshInstance3D*, 4> mesh_instances = {};
+        std::array<MeshInstance3D*, 4> mesh_instances;
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
 
@@ -79,8 +79,7 @@ export namespace craftbuild {
         std::unique_ptr<MeshesData> pending_meshes_data = nullptr;
         mutable std::shared_mutex mesh_mutex;
 
-        ~ChunkRender() noexcept;
-        void clear();
+        auto clear() noexcept -> void;
     };
 
     class Chunk final {
@@ -96,7 +95,7 @@ export namespace craftbuild {
         std::unordered_map<Pos3D<u8>, std::unordered_set<u32>> tag_ids;
         std::unordered_map<Pos3D<u8>, std::unordered_map<u32, std::string>> meta_ids;
         std::unordered_map<Pos3D<u8>, u32> extended_block_id;
-        multi_array<u8, WIDTH, HEIGHT, WIDTH> blocks = {};
+        multi_array<u8, WIDTH, HEIGHT, WIDTH> blocks;
 
         Pos2D<i32> chunk_pos;
         TrapezoidHeight height_provider{ VerticalAnchor::absolute(18), VerticalAnchor::absolute(38), 8 };
@@ -108,7 +107,7 @@ export namespace craftbuild {
 
         auto clear() -> void;
 
-        static auto column_seed(i32 seed, i32 x, i32 z) -> u32;
+        static auto column_seed(i32 seed, i32 x, i32 z) noexcept -> u32;
         static auto smoothstep(f32 value) -> f32;
         static auto lerp_biome(Biome const& a, Biome const& b, f32 t) -> Biome;
         static auto select_biome_at(i32 wx, i32 wz, Ref<FastNoiseLite> noise, usize biome_count) -> Biome;

@@ -162,144 +162,16 @@ namespace craftbuild {
 
         static constinit auto deferred_chunks = std::vector<Pos2D<i32>>{};
 
-        enum class UploadState { MORE, REMAIN, ENOUGH };
-
-        auto upload = [this](std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState {
-            static auto vertices = PackedVector3Array();
-            static auto normals = PackedVector3Array();
-            static auto indices = PackedInt32Array();
-            static auto uvs = PackedVector2Array();
-            static auto uvs_layer = PackedVector2Array();
-
-            static auto total_collision_faces = PackedVector3Array();
-
-            auto const rng = chunks_to_upload.size() <= MAX_UPLOADS
-                ? std::ranges::subrange(chunks_to_upload)
-                : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
-
-            for (auto& chunk_pos : rng) {
-                auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
-
-                auto chunk_data_ptr = std::unique_ptr<MeshesData>();
-                {
-                    auto const lock = std::lock_guard(chunk_render.mesh_mutex);
-                    if (not chunk_render.pending_meshes_data) continue;
-
-                    chunk_data_ptr.swap(chunk_render.pending_meshes_data);
-                }
-
-                auto& chunk_data = *chunk_data_ptr;
-                total_collision_faces.clear();
-
-                for (auto sub_idx : std::views::iota(0, 4)) {
-                    auto& data = chunk_data[sub_idx];
-
-                    if (not data.vertices.empty()) {
-                        vertices.resize(data.vertices.size());
-                        normals.resize(data.normals.size());
-                        indices.resize(data.indices.size());
-                        uvs.resize(data.uvs.size());
-                        uvs_layer.resize(data.uvs_layer.size());
-
-                        std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
-                        std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
-                        std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
-                        std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
-                        std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
-
-                        auto arrays = Array();
-                        arrays.resize(Mesh::ARRAY_MAX);
-
-                        arrays[Mesh::ARRAY_VERTEX] = vertices;
-                        arrays[Mesh::ARRAY_NORMAL] = normals;
-                        arrays[Mesh::ARRAY_INDEX] = indices;
-                        arrays[Mesh::ARRAY_TEX_UV] = uvs;
-                        arrays[Mesh::ARRAY_TEX_UV2] = uvs_layer;
-
-                        auto mesh = Ref<ArrayMesh>();
-                        mesh.instantiate();
-
-                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-                        update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
-
-                        auto const current_size = i32(total_collision_faces.size());
-                        total_collision_faces.resize(current_size + data.collision_faces.size());
-
-                        std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
-                    }
-
-                    if (data.complex_instance.empty()) continue;
-
-                    if (not chunk_render.mesh_instances[sub_idx]) update_chunk_mesh(chunk_render, chunk_pos, nullptr, sub_idx);
-                    if (not chunk_render.dynamic_body) {
-                        chunk_render.dynamic_body = memnew(StaticBody3D);
-                        chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.dynamic_body);
-                    }
-                    else while (chunk_render.dynamic_body->get_child_count() > 0) {
-                        auto child = chunk_render.dynamic_body->get_child(0);
-                        chunk_render.dynamic_body->remove_child(child);
-                        child->queue_free();
-                    }
-
-                    auto grouped_instances = std::unordered_map<u32, std::vector<ComplexBlockInstance>>();
-                    for (auto&& inst : data.complex_instance) {
-                        auto box = Ref<BoxShape3D>();
-                        box.instantiate();
-                        box->set_size(Vector3(1.0f, 0.1f, 1.0f));
-
-                        auto col_shape = memnew(CollisionShape3D);
-                        col_shape->set_shape(box);
-                        col_shape->set_position(Vector3(inst.local_pos.x + 0.5f, inst.local_pos.y + 0.5f, inst.local_pos.z + 0.5f));
-
-                        chunk_render.dynamic_body->add_child(col_shape);
-                        grouped_instances[inst.block_id].emplace_back(std::move(inst));
-                    }
-
-                    for (auto const& [id, instances] : grouped_instances) {
-                        if (id >= block_registry::registry.size()) continue;
-
-                        auto multimesh = Ref<MultiMesh>();
-                        multimesh.instantiate();
-                        multimesh->set_transform_format(MultiMesh::TRANSFORM_3D);
-                        multimesh->set_mesh(block_registry::registry[id].mesh);
-                        multimesh->set_instance_count(i32(instances.size()));
-
-                        for (auto i : std::views::iota(0uz, instances.size())) {
-                            auto const& inst = instances[i];
-                            auto transform = Transform3D();
-                            transform.origin = Vector3(inst.local_pos.x, inst.local_pos.y + 0.01f, inst.local_pos.z);
-                            multimesh->set_instance_transform(i32(i), transform);
-                        }
-
-                        if (not chunk_render.multi_mesh_instance) {
-                            chunk_render.multi_mesh_instance = memnew(MultiMeshInstance3D);
-                            chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.multi_mesh_instance);
-                        }
-
-                        chunk_render.multi_mesh_instance->set_multimesh(multimesh);
-                    }
-                }
-
-                if (not total_collision_faces.is_empty()) {
-                    create_chunk_collision(chunk_render, total_collision_faces);
-                }
-            }
-
-            return chunks_to_upload.size() == MAX_UPLOADS
-                ? UploadState::ENOUGH : chunks_to_upload.size() > MAX_UPLOADS
-                ? UploadState::REMAIN : UploadState::MORE;
-        };
-
-        auto const state = upload(deferred_chunks);
+        auto const state = upload_meshes(deferred_chunks);
         switch (state) {
         case UploadState::MORE: break;
-        case UploadState::ENOUGH: return;
+        case UploadState::ENOUGH:
+            deferred_chunks.clear();
+            return;
         case UploadState::REMAIN:
-            deferred_chunks.erase(deferred_chunks.begin(), deferred_chunks.begin() + 6);
+            deferred_chunks.erase(deferred_chunks.begin(), deferred_chunks.begin() + MAX_UPLOADS);
             return;
         }
-
-        deferred_chunks.clear();
 
         for (auto&& [queue, mutex] : std::views::zip(ready_chunk_queues, ready_chunk_queues_mutexes)) {
             auto chunks_to_upload = std::vector<Pos2D<i32>>{};
@@ -308,21 +180,23 @@ namespace craftbuild {
                 queue.swap(chunks_to_upload);
             }
 
-            auto const state = upload(chunks_to_upload);
+            auto const state = upload_meshes(chunks_to_upload);
             switch (state) {
             case UploadState::MORE: break;
             case UploadState::ENOUGH: return;
             case UploadState::REMAIN:
-                deferred_chunks.append_range(chunks_to_upload | std::views::drop(6));
+                deferred_chunks.append_range(chunks_to_upload | std::views::drop(MAX_UPLOADS));
                 return;
             }
         }
     }
 
     auto Main::_exit_tree() -> void {
-		running.store(false, std::memory_order::relaxed);
+		stop_src.request_stop();
         loop_cv.notify_all();
         save_userdata();
+
+		for (auto& [_, chunk_pair] : chunks) std::get<1>(chunk_pair).clear();
     }
 
     auto Main::init_singleplayer() -> void {
@@ -363,11 +237,11 @@ namespace craftbuild {
     auto Main::start_log_thread() -> void {
         if (log_thread.joinable()) return;
 
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Log");
             log<LogType::INFO>("Log thread started");
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not st.stop_requested()) {
                 LogQueue::flush();
                 std::this_thread::sleep_for(1s);
             }
@@ -375,13 +249,13 @@ namespace craftbuild {
             LogQueue::flush();
         };
 
-        log_thread = std::jthread(worker);
+        log_thread = jthread(worker);
     }
 
     auto Main::start_network_thread() -> void {
         if (network_thread.joinable()) return;
 
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Network");
             log<LogType::INFO>("Network thread started");
 
@@ -399,7 +273,7 @@ namespace craftbuild {
                 goto RECONNECT;
             }
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not stop_src.stop_requested()) {
                 client_peer->poll();
                 auto status = client_peer->get_status();
 
@@ -423,7 +297,7 @@ namespace craftbuild {
             send_queue.store({ "Connect", { player_name }});
             auto buffer = ""s;
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not stop_src.stop_requested()) {
                 send_queue.send(**client_peer);
                 std::ranges::fill(buffer, 0);
 
@@ -469,7 +343,7 @@ namespace craftbuild {
             requested_chunks.clear();
             start_scheduler_thread();
 
-            while (running.load(std::memory_order::relaxed)) {
+            while (not stop_src.stop_requested()) {
                 send_queue.send(**client_peer);
                 std::ranges::fill(buffer, 0);
 
@@ -671,16 +545,16 @@ namespace craftbuild {
             client_peer->disconnect_from_host();
         };
 
-        network_thread = std::jthread(worker);
+        network_thread = jthread(worker);
     }
 
     auto Main::start_scheduler_thread() -> void {
-        auto worker = [this] {
+        auto worker = [this, st = stop_src.get_token()] {
             thread_registry::register_thread("Mesh");
             log<LogType::INFO>("Mesh thread started");
 
             auto last_unload_time = std::chrono::steady_clock::now();
-            while (running.load(std::memory_order::relaxed)) {
+            while (not st.stop_requested()) {
                 submit_jobs();
 
                 if (auto now = std::chrono::steady_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
@@ -693,7 +567,7 @@ namespace craftbuild {
             }
         };
 
-        scheduler_thread = std::jthread(worker);
+        scheduler_thread = jthread(worker);
     }
 
     auto Main::submit_jobs() -> void {
@@ -734,10 +608,10 @@ namespace craftbuild {
                 pending_mesh_jobs.insert(chunk_pos);
             }
 
-            mesh_pool.enqueue([this, chunk_ptr](usize i) {
+            mesh_pool.enqueue([this, chunk_ptr, st = stop_src.get_token()](usize i) {
                 auto& chunk = *chunk_ptr;
 
-                if (running.load(std::memory_order::relaxed)) {
+                if (not st.stop_requested()) {
                     auto neighbors = std::array{
                         get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
                         get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
@@ -772,6 +646,132 @@ namespace craftbuild {
                 process_cell(r, z);
             }
         }
+    }
+
+    auto Main::upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState {
+        static auto vertices = PackedVector3Array();
+        static auto normals = PackedVector3Array();
+        static auto indices = PackedInt32Array();
+        static auto uvs = PackedVector2Array();
+        static auto uvs_layer = PackedVector2Array();
+
+        static auto total_collision_faces = PackedVector3Array();
+
+        auto const rng = chunks_to_upload.size() <= MAX_UPLOADS
+            ? std::ranges::subrange(chunks_to_upload)
+            : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
+
+        for (auto& chunk_pos : rng) {
+            auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
+
+            auto chunk_data_ptr = std::unique_ptr<MeshesData>();
+            {
+                auto const lock = std::lock_guard(chunk_render.mesh_mutex);
+                if (not chunk_render.pending_meshes_data) continue;
+
+                chunk_data_ptr.swap(chunk_render.pending_meshes_data);
+            }
+
+            auto& chunk_data = *chunk_data_ptr;
+            total_collision_faces.clear();
+
+            for (auto sub_idx : std::views::iota(0, 4)) {
+                auto& data = chunk_data[sub_idx];
+
+                if (not data.vertices.empty()) {
+                    vertices.resize(data.vertices.size());
+                    normals.resize(data.normals.size());
+                    indices.resize(data.indices.size());
+                    uvs.resize(data.uvs.size());
+                    uvs_layer.resize(data.uvs_layer.size());
+
+                    std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
+                    std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
+                    std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
+                    std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
+                    std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
+
+                    auto arrays = Array();
+                    arrays.resize(Mesh::ARRAY_MAX);
+
+                    arrays[Mesh::ARRAY_VERTEX] = vertices;
+                    arrays[Mesh::ARRAY_NORMAL] = normals;
+                    arrays[Mesh::ARRAY_INDEX] = indices;
+                    arrays[Mesh::ARRAY_TEX_UV] = uvs;
+                    arrays[Mesh::ARRAY_TEX_UV2] = uvs_layer;
+
+                    auto mesh = Ref<ArrayMesh>();
+                    mesh.instantiate();
+
+                    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+                    update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
+
+                    auto const current_size = i32(total_collision_faces.size());
+                    total_collision_faces.resize(current_size + data.collision_faces.size());
+
+                    std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
+                }
+
+                if (data.complex_instance.empty()) continue;
+
+                if (not chunk_render.mesh_instances[sub_idx]) update_chunk_mesh(chunk_render, chunk_pos, nullptr, sub_idx);
+                if (not chunk_render.dynamic_body) {
+                    chunk_render.dynamic_body = memnew(StaticBody3D);
+                    chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.dynamic_body);
+                }
+                else while (chunk_render.dynamic_body->get_child_count() > 0) {
+                    auto child = chunk_render.dynamic_body->get_child(0);
+                    chunk_render.dynamic_body->remove_child(child);
+                    child->queue_free();
+                }
+
+                auto grouped_instances = std::unordered_map<u32, std::vector<ComplexBlockInstance>>();
+                for (auto&& inst : data.complex_instance) {
+                    auto box = Ref<BoxShape3D>();
+                    box.instantiate();
+                    box->set_size(Vector3(1.0f, 0.1f, 1.0f));
+
+                    auto col_shape = memnew(CollisionShape3D);
+                    col_shape->set_shape(box);
+                    col_shape->set_position(Vector3(inst.local_pos.x + 0.5f, inst.local_pos.y + 0.5f, inst.local_pos.z + 0.5f));
+
+                    chunk_render.dynamic_body->add_child(col_shape);
+                    grouped_instances[inst.block_id].emplace_back(std::move(inst));
+                }
+
+                for (auto const& [id, instances] : grouped_instances) {
+                    if (id >= block_registry::registry.size()) continue;
+
+                    auto multimesh = Ref<MultiMesh>();
+                    multimesh.instantiate();
+                    multimesh->set_transform_format(MultiMesh::TRANSFORM_3D);
+                    multimesh->set_mesh(block_registry::registry[id].mesh);
+                    multimesh->set_instance_count(i32(instances.size()));
+
+                    for (auto i : std::views::iota(0uz, instances.size())) {
+                        auto const& inst = instances[i];
+                        auto transform = Transform3D();
+                        transform.origin = Vector3(inst.local_pos.x, inst.local_pos.y + 0.01f, inst.local_pos.z);
+                        multimesh->set_instance_transform(i32(i), transform);
+                    }
+
+                    if (not chunk_render.multi_mesh_instance) {
+                        chunk_render.multi_mesh_instance = memnew(MultiMeshInstance3D);
+                        chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.multi_mesh_instance);
+                    }
+
+                    chunk_render.multi_mesh_instance->set_multimesh(multimesh);
+                }
+            }
+
+            if (not total_collision_faces.is_empty()) {
+                create_chunk_collision(chunk_render, total_collision_faces);
+            }
+        }
+
+        return chunks_to_upload.size() == MAX_UPLOADS
+            ? UploadState::ENOUGH : chunks_to_upload.size() > MAX_UPLOADS
+            ? UploadState::REMAIN : UploadState::MORE;
     }
 
     auto Main::create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
@@ -833,6 +833,7 @@ namespace craftbuild {
 
                 if (dx > unload_dist or dz > unload_dist) {
                     std::get<1>(chunk_pair).clear();
+
                     it = chunks.erase(it);
                     ++removed;
                 }

@@ -16,6 +16,7 @@ import std;
 import misc.pos;
 import misc.string;
 import misc.number;
+import misc.jthread;
 import game.core;
 import game.block;
 import game.logger;
@@ -28,6 +29,8 @@ using namespace godot;
 
 export namespace craftbuild {
     class World final {
+        std::stop_source stop_src;
+
         std::unordered_map<Pos2D<i32>, std::shared_ptr<Chunk>> chunks;
         mutable std::shared_mutex chunks_mutex;
 
@@ -42,17 +45,17 @@ export namespace craftbuild {
         mutable std::shared_mutex player_mutex;
         mutable std::mutex current_player_mutex;
 
-        std::atomic<bool> running = true;
-        std::jthread redstone_thread;
-        std::jthread scheduler_thread;
-        ThreadPool terrain_pool = 4;
-        std::unordered_set<Pos2D<i32>> pending_terrain_jobs;
-        mutable std::mutex pending_jobs_mutex;
-
         std::atomic<bool> pausing = true;
         std::atomic<bool> chatting = false;
         std::condition_variable loop_cv;
         mutable std::mutex loop_mutex;
+
+        std::unordered_set<Pos2D<i32>> pending_terrain_jobs;
+        mutable std::mutex pending_jobs_mutex;
+
+        jthread redstone_thread;
+        jthread scheduler_thread;
+        ThreadPool terrain_pool = 4;
 
     public:
         inline static auto RANGE = render_distance * 16dw;

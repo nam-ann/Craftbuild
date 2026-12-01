@@ -29,16 +29,17 @@ namespace craftbuild {
         return value == other.value;
     }
 
-    ChunkRender::~ChunkRender() noexcept { clear(); }
-
-    auto ChunkRender::clear() -> void {
-        for (auto& mesh_instance : mesh_instances) {
-            if (mesh_instance) mesh_instance->queue_free();
+    auto ChunkRender::clear() noexcept -> void {
+        try {
+            for (auto& mesh_instance : mesh_instances) {
+                if (mesh_instance) mesh_instance->queue_free();
+            }
+            if (collision_body) collision_body->queue_free();
+            if (collision_shape) collision_shape->queue_free();
+            if (multi_mesh_instance) multi_mesh_instance->queue_free();
+            if (dynamic_body) dynamic_body->queue_free();
         }
-        if (collision_body) collision_body->queue_free();
-        if (collision_shape) collision_shape->queue_free();
-        if (multi_mesh_instance) multi_mesh_instance->queue_free();
-        if (dynamic_body) dynamic_body->queue_free();
+		catch (...) { log<LogType::ERROR>("Exception occurred while clearing ChunkRender"); }
     }
 
     void Chunk::clear() {
@@ -52,7 +53,7 @@ namespace craftbuild {
         extended_block_id.clear();
     }
 
-    auto Chunk::column_seed(i32 seed, i32 x, i32 z) -> u32 {
+    auto Chunk::column_seed(i32 seed, i32 x, i32 z) noexcept -> u32 {
         auto h = u32(seed);
         h ^= u32(x) + 0x9e3779b9u + (h << 6) + (h >> 2);
         h ^= u32(z) + 0x85ebca6bu + (h << 6) + (h >> 2);

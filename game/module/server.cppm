@@ -16,6 +16,7 @@ import std;
 import misc.pos;
 import misc.string;
 import misc.number;
+import misc.jthread;
 import game.core;
 import game.block;
 import game.world;
@@ -41,12 +42,13 @@ export namespace craftbuild {
     class Server final : public Node {
         GDCLASS(Server, Node)
 
+        std::stop_source stop_src;
+
         Ref<TCPServer> tcp_server;
         World server;
         std::unordered_map<Ref<StreamPeerTCP>, Client> clients;
 
-		std::atomic<bool> running = true;
-        std::jthread log_thread;
+        jthread log_thread;
 
     public:
         auto _ready() -> void override;
