@@ -68,7 +68,7 @@ func _input(_event):
 
 func _notification(what: int) -> void:
 	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT):
-		if not chat_box.visible: pause()
+		if not chat_box.visible and not pausing: pause()
 
 func _on_chat_output(msg: String):
 	output.text += msg + "\n"
@@ -82,3 +82,4 @@ func resume():
 	Global.ret_last_scene()
 	pausing = false
 	resume_game()
+	set_render_distance(Global.render_distance)

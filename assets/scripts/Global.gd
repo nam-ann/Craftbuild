@@ -28,7 +28,9 @@ func popup(scene: PackedScene) -> void:
 		popup_scene.add_child(dimmer)
 		add_child(popup_scene)
 	else:
-		stack_popup_scene.push_back(popup_scene.get_children().pop_back())
+		var last_scene = popup_scene.get_children()[-1]
+		popup_scene.remove_child(last_scene)
+		stack_popup_scene.push_back(last_scene)
 	
 	popup_scene.add_child(scene.instantiate())
 
