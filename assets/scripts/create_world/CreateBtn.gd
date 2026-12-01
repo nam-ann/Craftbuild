@@ -3,7 +3,7 @@ extends Button
 func _ready() -> void:
 	button_up.connect(_on_release)
 	var dir = DirAccess.open(Global.world_saves)
-	if dir == null: return
+	if not dir: return
 		
 	dir.list_dir_begin()
 	var folder_name = dir.get_next()
@@ -17,18 +17,22 @@ func _ready() -> void:
 	if (i > 1): $"../WorldName".text = "My World " + str(i)
 
 func _on_release():
-	if not check_name(Global.world_name): return
+	var world_name = $"../WorldName".text.strip_edges()
 	
-	Global.world_name = $"../WorldName".text
+	if not check_name(world_name): return
+	
+	Global.world_name = world_name
 	Global.world_seed = int($"../Seed".text)
 	Global.go_to("res://scenes/game.tscn")
 	
 func check_name(world_name: String) -> bool:
+	if not world_name: return false
+	
 	var targets = ["\\", "/", ":", "*", "?", "\"", "<", ">", "|"]
 
 	for t in targets:
 		if world_name.contains(t):
 			return false
 	
-	var dir = DirAccess.open(world_name)
-	return dir != null
+	var path = Global.world_saves.path_join(world_name)
+	return not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path))
