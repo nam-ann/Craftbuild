@@ -1,4 +1,4 @@
-<img width="1717" height="916" alt="logo" src="https://github.com/user-attachments/assets/0b83a353-046e-427b-b10b-e7ff6a83c5cb" />
+<img width="1376" height="768" alt="logo" src="https://github.com/user-attachments/assets/45e34c78-f14a-42a8-a226-b6697bb67d62" />
 <p align=center>Created by nam-ann using C++23 and Godot 4.8 :game_die:</p>
 
 # Craftbuild
@@ -38,4 +38,6 @@ Minecraft is a trademark of Mojang Studios. This project is not affiliated with,
 If you find this project playfull, please consider giving it a star on GitHub. Thank you! :)
 
 <img width="1147" height="652" alt="image" src="https://github.com/user-attachments/assets/7087c552-e3f1-48c0-b053-5e7276ad2862" />
+
 <img width="1152" height="605" alt="image" src="https://github.com/user-attachments/assets/170addae-cc73-4c20-a571-84ffc3fa12d8" />
+<img width="1158" height="613" alt="image" src="https://github.com/user-attachments/assets/9cb6c77a-1e82-4697-b3c9-f794042d2b5c" />
