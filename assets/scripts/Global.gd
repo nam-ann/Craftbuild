@@ -34,21 +34,26 @@ func popup(scene: PackedScene) -> void:
 	
 	popup_scene.add_child(scene.instantiate())
 
-func go_to(path: String):
+func _clear_popup_scene():
 	if popup_scene:
 		for scene in stack_popup_scene: scene.queue_free()
 		popup_scene.queue_free()
-		
+		popup_scene = null
+
+func go_to(path: String):
+	_clear_popup_scene()
 	stack_scene.push_back(get_tree().current_scene.scene_file_path)
 	get_tree().change_scene_to_file(path)
 	
 func teleport_to(path: String):
+	_clear_popup_scene()
 	get_tree().change_scene_to_file(path)
 
 func ret_last_scene():
 	if popup_scene:
 		if stack_popup_scene.is_empty():
 			popup_scene.queue_free()
+			popup_scene = null
 		else:
 			popup_scene.get_children().pop_back().queue_free()
 			popup_scene.add_child(stack_popup_scene.pop_back())
