@@ -21,6 +21,7 @@ var popup_scenes: Array[Node] = []
 	
 func _clear_popup_scenes():
 	if not popup_scenes: return
+	cur_scene.queue_free()
 	canvas.remove_child(dimmer)
 	
 	for e in popup_scenes: e.queue_free()
