@@ -23,7 +23,7 @@ func _on_release():
 	
 	Global.world_name = world_name
 	Global.world_seed = int($"../Seed".text)
-	Global.go_to("res://scenes/game.tscn")
+	Global.go_to(preload("res://scenes/game.tscn"))
 	
 func check_name(world_name: String) -> bool:
 	if not world_name: return false

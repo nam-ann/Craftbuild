@@ -4,4 +4,4 @@ func _ready() -> void:
 	button_up.connect(_on_release)
 
 func _on_release():
-	Global.go_to("res://scenes/add_server.tscn")
+	Global.go_to(preload("res://scenes/add_server.tscn"))

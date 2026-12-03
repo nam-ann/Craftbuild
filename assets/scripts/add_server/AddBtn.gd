@@ -27,4 +27,4 @@ func _on_release() -> void:
 		file.store_string(json_string)
 		file.close()
 	
-	Global.teleport_to("res://scenes/server_list.tscn")
+	Global.teleport_to(preload("res://scenes/server_list.tscn"))
