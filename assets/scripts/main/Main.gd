@@ -15,7 +15,8 @@ func _ready() -> void:
 	
 	if (Global.game_type == Global.GameType.SINGLEPLAYER):
 		set_seed_and_world_name(Global.world_seed, Global.world_name)
-		set_render_distance(int(Global.render_distance))
+		set_render_distance(Global.render_distance)
+		set_simulate_distance(Global.simulate_distance)
 		
 		init()
 		init_singleplayer()

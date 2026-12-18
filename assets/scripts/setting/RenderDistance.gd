@@ -6,4 +6,4 @@ func _ready() -> void:
 
 func _on_slider_changed(slider_value) -> void:
 	$Name.text = "Render distance: " + str(int(slider_value))
-	Global.render_distance = slider_value
+	Global.render_distance = int(slider_value)

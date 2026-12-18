@@ -7,6 +7,7 @@ var world_name: String
 var world_seed: int
 var server_socket: String
 var render_distance: int = 32
+var simulate_distance: int = 8
 var sensitivity: float = 0.0043
 
 const world_saves: String = "user://game/saves"
@@ -90,3 +91,12 @@ func ret_last_scene():
 	
 	cur_scene.queue_free()
 	_attach_cur(scenes.pop_back())
+	
+func back_to_first_scene():
+	cur_scene.queue_free()
+	
+	_clear_popup_scenes()
+	_attach_cur(scenes.pop_front())
+	
+	for e in scenes: e.queue_free()
+	scenes.clear()
