@@ -19,8 +19,10 @@ DISABLE_WARNING
 #include <godot_cpp/classes/stream_peer_tcp.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/array_occluder3d.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/occluder_instance3d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/concave_polygon_shape3d.hpp>
@@ -39,7 +41,7 @@ namespace std { namespace views = ranges::views; }
 namespace craftbuild {
     static constexpr auto VOXEL_SHADER = "res://assets/shaders/visual.gdshader"fs;
     static constexpr auto MAX_UPLOADS = 6;
-    static constexpr auto NEIGHBOR_OFFSETS = std::array{ Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1) };
+    static constexpr auto NEIGHBOR_OFFSETS = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
 
     auto Main::_ready() -> void {
         start_log_thread();
@@ -119,9 +121,8 @@ namespace craftbuild {
 
     auto Main::_process(f64 delta) -> void {
         if (not player_ptr) return;
-        auto player = static_cast<Player*>(player_ptr);
 
-		auto const player_pos = player->get_global_position();
+		auto const player_pos = player_ptr->get_global_position();
         player_x.store(player_pos.x, std::memory_order::relaxed);
         player_y.store(player_pos.y, std::memory_order::relaxed);
         player_z.store(player_pos.z, std::memory_order::relaxed);
@@ -131,7 +132,7 @@ namespace craftbuild {
         if (not server_ptr) {
             if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
                 last_sent_pos = player_pos;
-                send_queue.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
+                send_queue.store({ "Update player_ptr pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
 
             static auto last_sent_get_player_request = std::chrono::steady_clock::now();
@@ -154,6 +155,8 @@ namespace craftbuild {
             if (elapsed >= 1s) {
                 auto const lock = std::unique_lock(player_mutex);
                 auto& player_data = server_ptr->players[player_name];
+
+                auto const player = static_cast<Player*>(player_ptr);
 
                 player->hp = player_data.hp;
                 std::memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
@@ -202,9 +205,9 @@ namespace craftbuild {
         server_ptr = std::make_unique<World>();
         server_ptr->connect(player_name);
 
-        if (auto player = static_cast<Player*>(player_ptr)) {
+        {
             auto const lock = std::unique_lock(player_mutex);
-            player->set_global_position(server_ptr->players[player_name].pos);
+            player_ptr->set_global_position(server_ptr->players[player_name].pos);
         }
 
         start_scheduler_thread();
@@ -328,9 +331,9 @@ namespace craftbuild {
                         log<LogType::WARNING>("Server version({}) mismatch with current version({})"f(server_version, VERSION));
                     }
 
-                    if (auto player = static_cast<Player*>(player_ptr)) {
+                    {
                         auto const lock = std::unique_lock(player_mutex);
-                        player->call_deferred("set_global_position", Vector3(player_pos));
+                        player_ptr->call_deferred("set_global_position", Vector3(player_pos));
                     }
                     break;
                 }
@@ -522,8 +525,12 @@ namespace craftbuild {
                             is.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof player_data.hotbar);
 
                             if (name == player_name) {
+                                {
+                                    auto const lock = std::shared_lock(player_mutex);
+                                    if (not player_ptr) continue;
+                                }
+
                                 auto player = static_cast<Player*>(player_ptr);
-                                if (not player) continue;
 
                                 auto const lock = std::unique_lock(player_mutex);
                                 player->hp = player_data.hp;
@@ -556,12 +563,12 @@ namespace craftbuild {
                 submit_jobs();
 
                 if (auto now = std::chrono::steady_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
-                    unload_distant_chunks();
+                    update_distant_chunks();
                     last_unload_time = now;
                 }
 
                 auto lock = std::unique_lock(loop_mutex);
-                loop_cv.wait_for(lock, std::chrono::milliseconds(cpu_sleep_time));
+                loop_cv.wait_for(lock, cpu_sleep_time);
             }
         };
 
@@ -634,7 +641,7 @@ namespace craftbuild {
 
         process_cell(0, 0);
 
-        for (auto r : std::views::iota(1, render_distance + 1)) {
+        for (auto r : std::views::iota(1dw, i32(render_distance) + 1)) {
             for (auto x : std::views::iota(-r, r + 1)) {
                 process_cell(x, -r);
                 process_cell(x, r);
@@ -647,6 +654,9 @@ namespace craftbuild {
     }
 
     auto Main::upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState {
+        auto const p_cx = i32(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
+        auto const p_cy = i32(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
+
         static auto vertices = PackedVector3Array();
         static auto normals = PackedVector3Array();
         static auto indices = PackedInt32Array();
@@ -669,6 +679,9 @@ namespace craftbuild {
 
                 chunk_data_ptr.swap(chunk_render.pending_meshes_data);
             }
+
+            auto const dx = std::abs(chunk_pos.x - p_cx);
+            auto const dy = std::abs(chunk_pos.y - p_cy);
 
             auto& chunk_data = *chunk_data_ptr;
             total_collision_faces.clear();
@@ -702,15 +715,23 @@ namespace craftbuild {
                     mesh.instantiate();
 
                     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-                    update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
 
-                    auto const current_size = i32(total_collision_faces.size());
-                    total_collision_faces.resize(current_size + data.collision_faces.size());
+                    {
+                        auto const lock = std::unique_lock(chunk_render.data_mutex);
+                        update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
+                    }
 
-                    std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
+                    if (dx <= simulate_distance and dy <= simulate_distance) {
+                        auto const current_size = i32(total_collision_faces.size());
+                        total_collision_faces.resize(current_size + data.collision_faces.size());
+
+                        std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
+                    }
                 }
 
                 if (data.complex_instance.empty()) continue;
+
+                auto const lock = std::unique_lock(chunk_render.data_mutex);
 
                 if (not chunk_render.mesh_instances[sub_idx]) update_chunk_mesh(chunk_render, chunk_pos, nullptr, sub_idx);
                 if (not chunk_render.dynamic_body) {
@@ -762,9 +783,10 @@ namespace craftbuild {
                 }
             }
 
-            if (not total_collision_faces.is_empty()) {
-                create_chunk_collision(chunk_render, total_collision_faces);
-            }
+            auto const lock = std::unique_lock(chunk_render.data_mutex);
+
+            create_chunk_collision(chunk_render, total_collision_faces);
+            create_chunk_occluder(chunk_render, total_collision_faces);
         }
 
         return chunks_to_upload.size() == MAX_UPLOADS
@@ -774,10 +796,10 @@ namespace craftbuild {
 
     auto Main::create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
         if (not chunk_render.mesh_instances[0]) return;
-
-        auto mesh = chunk_render.mesh_instances[0]->get_mesh();
-        if (mesh.is_null() or mesh->get_surface_count() == 0) return;
-        if (collision_faces.size() == 0) return;
+        if (collision_faces.size() == 0) {
+            if (chunk_render.collision_shape) chunk_render.collision_shape->set_shape(Ref<ConcavePolygonShape3D>());
+            return;
+        }
 
         if (collision_faces.size() % 3 != 0) {
             log<LogType::ERROR>("Invalid faces size for collision: {}"f(collision_faces.size()));
@@ -801,7 +823,42 @@ namespace craftbuild {
         chunk_render.collision_shape->set_shape(concave);
     }
 
+    auto Main::create_chunk_occluder(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
+        if (not chunk_render.mesh_instances[0]) return;
+
+        auto const count = collision_faces.size();
+        auto const valid_count = count - (count % 3);
+
+        if (valid_count <= 0) {
+            if (chunk_render.occluder_instance) chunk_render.occluder_instance->set_occluder(Ref<Occluder3D>());
+            return;
+        }
+
+        auto vertices = collision_faces;
+        auto indices = PackedInt32Array();
+        vertices.resize(valid_count);
+        indices.resize(valid_count);
+
+        std::ranges::iota(indices.ptrw(), indices.ptrw() + valid_count, 0qw);
+
+        if (not chunk_render.occluder_instance) {
+            chunk_render.occluder_instance = memnew(OccluderInstance3D);
+            chunk_render.mesh_instances[0]->add_child(chunk_render.occluder_instance);
+        }
+
+        auto occluder = Ref<ArrayOccluder3D>();
+        occluder.instantiate();
+        occluder->set_arrays(vertices, indices);
+
+        chunk_render.occluder_instance->set_occluder(occluder);
+    }
+
     auto Main::update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
+        if (mesh.is_null() or mesh->get_surface_count() == 0) {
+            if (chunk_render.mesh_instances[submesh_idx]) chunk_render.mesh_instances[submesh_idx]->set_mesh(Ref<ArrayMesh>());
+            return;
+        }
+
         if (not chunk_render.mesh_instances[submesh_idx]) {
             auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
@@ -813,33 +870,53 @@ namespace craftbuild {
         chunk_render.mesh_instances[submesh_idx]->set_mesh(mesh);
     }
 
-    auto Main::unload_distant_chunks() -> void {
-        auto const p_cx = i32(player_x.load() / Chunk::WIDTH);
-        auto const p_cy = i32(player_z.load() / Chunk::WIDTH);
+    auto Main::update_distant_chunks() -> void {
+        auto const p_cx = i32(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
+        auto const p_cy = i32(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
         auto const unload_dist = render_distance + 4;
+        auto const simplify_dist = simulate_distance + 2;
 
-        auto removed = 0;
         {
             auto const lock = std::unique_lock(chunks_mutex);
             auto it = chunks.begin();
 
             while (it != chunks.end()) {
                 auto& [chunk_pos, chunk_pair] = *it;
+                auto& [chunk, chunk_render] = chunk_pair;
+
+                if (not chunk or not chunk->generated.load(std::memory_order::acquire)) {
+                    ++it;
+                    continue;
+                }
 
                 auto const dx = std::abs(chunk_pos.x - p_cx);
-                auto const dz = std::abs(chunk_pos.y - p_cy);
+                auto const dy = std::abs(chunk_pos.y - p_cy);
 
-                if (dx > unload_dist or dz > unload_dist) {
-                    std::get<1>(chunk_pair).clear();
+                if (dx > unload_dist or dy > unload_dist) {
+                    {
+                        auto const lock = std::unique_lock(chunk_render.data_mutex);
+                        chunk_render.clear();
+                    }
 
                     it = chunks.erase(it);
-                    ++removed;
+                    continue;
                 }
-                else ++it;
+
+                if (dx <= simulate_distance and dy <= simulate_distance) {
+                    auto const lock = std::shared_lock(chunk_render.data_mutex);
+
+                    if (not chunk_render.occluder_instance or not chunk_render.collision_body or not chunk_render.collision_shape) {
+                        chunk->dirty.store(true, std::memory_order::release);
+                    }
+                }
+                else if (dx > simplify_dist or dy > simplify_dist) {
+                    auto const lock = std::unique_lock(chunk_render.data_mutex);
+                    chunk_render.simplify();
+                }
+
+                ++it;
             }
         }
-
-        if (removed) log<LogType::VERBOSE>("Queued unload for {} chunks"f(removed));
     }
 
     auto Main::get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk> {
@@ -903,7 +980,7 @@ namespace craftbuild {
 
     auto Main::set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void {
         if (wy < 0 or wy >= Chunk::HEIGHT) return;
-        if (not server_ptr) send_queue.store({ "std::unordered_set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
+        if (not server_ptr) send_queue.store({ "Set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
         
         auto const cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
         auto const cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
@@ -932,8 +1009,9 @@ namespace craftbuild {
         }
 
         auto const lock = std::shared_lock(player_mutex);
-        auto player = static_cast<Player*>(player_ptr);
-        if (not player) return;
+        if (not player_ptr) return;
+
+        auto const player = static_cast<Player*>(player_ptr);
 
         ofs.write(reinterpret_cast<char const*>(&full_screen), sizeof full_screen);
         ofs.write(reinterpret_cast<char const*>(&player->sensitivity), sizeof player->sensitivity);
@@ -949,10 +1027,14 @@ namespace craftbuild {
         if (not ifs.is_open()) return false;
 
         {
-            auto const lock = std::shared_lock(player_mutex);
-            auto player = static_cast<Player*>(player_ptr);
-            if (not player) return false;
+            {
+                auto const lock = std::shared_lock(player_mutex);
+                if (not player_ptr) return false;
+            }
 
+            auto const player = static_cast<Player*>(player_ptr);
+
+            auto const lock = std::unique_lock(player_mutex);
             ifs.read(reinterpret_cast<char*>(&full_screen), sizeof full_screen);
             ifs.read(reinterpret_cast<char*>(&player->sensitivity), sizeof player->sensitivity);
             ifs.read(reinterpret_cast<char*>(&player->mouse_pitch), sizeof player->mouse_pitch);
@@ -996,26 +1078,14 @@ namespace craftbuild {
         return { player_x.load(std::memory_order::relaxed), player_y.load(std::memory_order::relaxed), player_z.load(std::memory_order::relaxed) };
 	}
 
-    void Main::set_seed_and_world_name(i32 seed, const String name) {
-        if (not server_ptr) send_queue.store({ "std::unordered_set seed and world name", { std::to_string(seed), std::string(name.utf8()) } });
-        else server_ptr->set_seed_and_world_name(seed, std::string(name.utf8()));
+    auto Main::set_seed_and_world_name(i32 seed, const String name) -> void {
+        if (server_ptr) server_ptr->set_seed_and_world_name(seed, std::string(name.utf8()));
     }
 
-    void Main::set_render_distance(i32 rd) {
-        if (not server_ptr) send_queue.store({ "std::unordered_set render distance", { std::to_string(rd) } });
-        else server_ptr->set_render_distance(rd);
-
-        if (auto sky = get_node<CraftSky>("CraftSky")) sky->reset_fog_distance();
-    }
-
-    void Main::set_cpu_sleep_time(i32 stc) {
-        if (not server_ptr) send_queue.store({ "std::unordered_set sleep time CPU", { std::to_string(stc) } });
-        else server_ptr->set_cpu_sleep_time(stc);
-    }
-
-    void Main::set_server_socket(String ip, i32 port) {
-        server_socket = std::tuple(ip, port);
-    }
+    auto Main::set_simulate_distance(u32 sd) -> void { simulate_distance = sd; }
+    auto Main::set_render_distance(u32 rd) -> void { render_distance = rd; }
+    auto Main::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::microseconds(stc); }
+    auto Main::set_server_socket(String ip, i32 port) -> void { server_socket = std::tuple(ip, port); }
     
     void Main::_bind_methods() {
         ADD_SIGNAL(MethodInfo("chat_output", PropertyInfo(Variant::STRING, "line")));
@@ -1029,6 +1099,7 @@ namespace craftbuild {
         ClassDB::bind_method(D_METHOD("chat", "msg"), &Main::chat);
         ClassDB::bind_method(D_METHOD("get_player_position"), &Main::get_player_position);
         ClassDB::bind_method(D_METHOD("set_seed_and_world_name", "seed", "name"), &Main::set_seed_and_world_name);
+        ClassDB::bind_method(D_METHOD("set_simulate_distance", "sd"), &Main::set_simulate_distance);
         ClassDB::bind_method(D_METHOD("set_render_distance", "rd"), &Main::set_render_distance);
         ClassDB::bind_method(D_METHOD("set_cpu_sleep_time", "stc"), &Main::set_cpu_sleep_time);
         ClassDB::bind_method(D_METHOD("set_server_socket", "stc"), &Main::set_server_socket);

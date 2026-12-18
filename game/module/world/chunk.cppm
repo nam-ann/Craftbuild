@@ -8,6 +8,7 @@ DISABLE_WARNING
 #include <godot_cpp/classes/fast_noise_lite.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/occluder_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 ENABLE_WARNING
 
@@ -72,14 +73,17 @@ export namespace craftbuild {
         std::array<MeshInstance3D*, 4> mesh_instances;
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
+        OccluderInstance3D* occluder_instance = nullptr;
 
         MultiMeshInstance3D* multi_mesh_instance = nullptr;
         StaticBody3D* dynamic_body = nullptr;
+        mutable std::shared_mutex data_mutex;
 
         std::unique_ptr<MeshesData> pending_meshes_data = nullptr;
         mutable std::shared_mutex mesh_mutex;
 
         auto clear() noexcept -> void;
+        auto simplify() noexcept -> void;
     };
 
     class Chunk final {

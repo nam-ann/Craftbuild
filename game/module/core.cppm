@@ -33,8 +33,9 @@ export namespace craftbuild {
     inline auto log_verbose = true;
     inline auto colored_log = true;
 
-    inline auto render_distance = 32dw;
-    inline auto cpu_sleep_time = 180ub;
+    inline auto simulate_distance = 8udw;
+    inline auto render_distance = 32udw;
+    inline auto cpu_sleep_time = std::chrono::microseconds(180udw);
 
     inline constexpr auto MATH_PI = 3.1415926535897932384626433833fz;
     inline constexpr auto MATH_TAU = 6.2831853071795864769252867666fz;

@@ -52,6 +52,24 @@ struct Pos3D final {
     def_operator(%);
 
 #undef def_operator
+#define def_operator(op) constexpr auto operator op##=(T val) -> Pos3D& { x op##= val, y op##= val, z op##= val; return *this; }
+
+    def_operator(+);
+    def_operator(-);
+    def_operator(*);
+    def_operator(/);
+    def_operator(%);
+
+#undef def_operator
+#define def_operator(op) constexpr auto operator op(T val) const -> Pos3D { return Pos3D(*this) op##= val; }
+
+    def_operator(+);
+    def_operator(-);
+    def_operator(*);
+    def_operator(/ );
+    def_operator(%);
+
+#undef def_operator
 
     constexpr operator godot::Vector3() const {
         return godot::Vector3(f32(x), f32(y), f32(z));
@@ -87,12 +105,30 @@ struct Pos2D final {
     def_operator(%);
 
 #undef def_operator
-#define def_operator(op) constexpr auto operator op(Pos2D const& other) const -> Pos2D { return Pos2D(*this) += other; }
+#define def_operator(op) constexpr auto operator op(Pos2D const& other) const -> Pos2D { return Pos2D(*this) op##= other; }
 
     def_operator(+);
     def_operator(-);
     def_operator(*);
     def_operator(/);
+    def_operator(%);
+
+#undef def_operator
+#define def_operator(op) constexpr auto operator op##=(T val) -> Pos2D& { x op##= val, y op##= val; return *this; }
+
+    def_operator(+);
+    def_operator(-);
+    def_operator(*);
+    def_operator(/ );
+    def_operator(%);
+
+#undef def_operator
+#define def_operator(op) constexpr auto operator op(T val) const -> Pos2D { return Pos2D(*this) op##= val; }
+
+    def_operator(+);
+    def_operator(-);
+    def_operator(*);
+    def_operator(/ );
     def_operator(%);
 
 #undef def_operator

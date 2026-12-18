@@ -6,6 +6,7 @@ DISABLE_WARNING
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/window.hpp>
+#include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -61,10 +62,10 @@ namespace craftbuild {
 
         // Selection box
         selection_box = memnew(MeshInstance3D);
-        selection_box->set_scale(Pos3D(1.001f, 1.001f, 1.001f));
+        selection_box->set_scale(Pos3D(1.001fz, 1.001fz, 1.001fz));
 
         auto selection_mesh = memnew(BoxMesh);
-        selection_mesh->set_size(Pos3D(1.001f, 1.001f, 1.001f));
+        selection_mesh->set_size(Pos3D(1.001fz, 1.001fz, 1.001fz));
 
         selection_box->set_mesh(selection_mesh);
         selection_box->set_material_override(create_selection_box_material());
@@ -73,43 +74,40 @@ namespace craftbuild {
         skin_manager::load_skin(*this, "res://assets/textures/skin/creeper_boy.png");
         
 		// World reference
-        world_ptr = Object::cast_to<Main>(get_parent());
+        main_ptr = Object::cast_to<Main>(get_parent());
 
         log<LogType::INFO>("Player initialized");
     }
 
     auto Player::_process(f64 delta) -> void {
-        auto world = static_cast<Main*>(world_ptr);
-        if (not world) return;
-        if (world->pausing.load(std::memory_order::relaxed)) return;
-
         hit = raycast_block();
         if (hit.is_empty()) {
-            if (selection_box->get_parent() == world) world->remove_child(selection_box);
+            if (selection_box->get_parent() == main_ptr) main_ptr->remove_child(selection_box);
             return;
         }
-        if (selection_box->get_parent() != world) world->add_child(selection_box);
+
+        if (selection_box->get_parent() != main_ptr) main_ptr->add_child(selection_box);
 
         auto const hit_pos = Vector3(hit["position"]);
         auto const normal = Vector3(hit["normal"]);
 
-        auto const pos_float = hit_pos - (normal * 0.001f);
+        auto const pos_float = hit_pos - normal * 0.001fz;
         auto const block_pos = Pos3D<fsize>(pos_float.floor());
 
-        selection_box->set_position(Vector3(block_pos.x, block_pos.y, block_pos.z) + Vector3(0.5, 0.5, 0.5));
+        selection_box->set_position(block_pos + 0.5fz);
     }
 
     auto Player::_physics_process(f64 delta) -> void {
         if (gamemode == Gamemode::SPECTATOR) return;
-        if (not camera or not world_ptr) return;
+        if (not camera or not main_ptr) return;
 
-		auto world = static_cast<Main*>(world_ptr);
-        if (world->pausing.load(std::memory_order::relaxed)) return;
+		auto main = static_cast<Main*>(main_ptr);
+        if (main->pausing.load(std::memory_order::relaxed)) return;
 
         auto velocity = get_velocity();
         auto input = Input::get_singleton();
 
-        auto const chatting = world->chatting.load(std::memory_order::relaxed);
+        auto const chatting = main->chatting.load(std::memory_order::relaxed);
 
         auto const key_space = not chatting and input->is_key_pressed(KEY_SPACE);
         auto const key_shift = not chatting and input->is_key_pressed(KEY_SHIFT);
@@ -185,10 +183,10 @@ namespace craftbuild {
     }
 
     auto Player::_input(Ref<InputEvent> const& event) -> void {
-        if (not camera or not world_ptr) return;
+        if (not camera or not main_ptr) return;
 
-        auto world = static_cast<Main*>(world_ptr);
-        if (world->pausing.load(std::memory_order::relaxed) or world->chatting.load(std::memory_order::relaxed)) return;
+        auto main = static_cast<Main*>(main_ptr);
+        if (main->pausing.load(std::memory_order::relaxed) or main->chatting.load(std::memory_order::relaxed)) return;
 
         static auto gamemode_toggled = false;
 
@@ -216,10 +214,10 @@ namespace craftbuild {
                     auto const hit_pos = Vector3(hit["position"]);
                     auto const normal = Vector3(hit["normal"]);
 
-                    auto const pos_float = hit_pos - (normal * 0.001f);
+                    auto const pos_float = hit_pos - normal * 0.001f;
                     auto block_pos = Vector3i(pos_float.floor());
 
-                    auto target_block_id = world->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
+                    auto target_block_id = main->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
                     log<LogType::VERBOSE>("Looking at block id: {} at {}"f(target_block_id, block_pos));
 
                     if (mid and gamemode == Gamemode::CREATIVE) hotbar[selected_slot] = target_block_id;
@@ -228,7 +226,7 @@ namespace craftbuild {
                         auto AIR = block_registry::get_id("Air");
                         auto block = get_selected_block_id();
 
-                        if (left) world->set_global_block_id(AIR, block_pos.x, block_pos.y, block_pos.z);
+                        if (left) main->set_global_block_id(AIR, block_pos.x, block_pos.y, block_pos.z);
                         if (right and block != AIR) {
                             auto face = get_face(normal);
                             switch (face) {
@@ -240,17 +238,17 @@ namespace craftbuild {
                             case Face::BACK:   block_pos.z += -1; break;
                             }
 
-                            if (not would_collide_with_player(block_pos)) world->set_global_block_id(block, block_pos.x, block_pos.y, block_pos.z);
+                            if (not would_collide_with_player(block_pos)) main->set_global_block_id(block, block_pos.x, block_pos.y, block_pos.z);
                         }
 
                         auto const cx = i32(std::floor(f32(block_pos.x) / Chunk::WIDTH));
                         auto const cy = i32(std::floor(f32(block_pos.z) / Chunk::WIDTH));
 
-                        if (auto chunk = world->get_chunk(cx, cy)) {
+                        if (auto chunk = main->get_chunk(cx, cy)) {
                             chunk->dirty.store(true, std::memory_order::release);
 
                             auto mark_neighbor = [&](Pos2D<i32> const& offset) {
-                                if (auto neighbor = world->get_chunk(cx + offset.x, cy + offset.y)) {
+                                if (auto neighbor = main->get_chunk(cx + offset.x, cy + offset.y)) {
                                     neighbor->dirty.store(true, std::memory_order::release);
                                 }
                             };
@@ -304,11 +302,11 @@ namespace craftbuild {
         auto max_z = player_pos.z + 0.3f;
 
         auto block_min_x = fsize(block_pos.x);
-        auto block_max_x = fsize(block_pos.x + 1.0);
+        auto block_max_x = fsize(block_pos.x + 1.0fz);
         auto block_min_y = fsize(block_pos.y);
-        auto block_max_y = fsize(block_pos.y + 0.8);
+        auto block_max_y = fsize(block_pos.y + 0.8fz);
         auto block_min_z = fsize(block_pos.z);
-        auto block_max_z = fsize(block_pos.z + 1.0);
+        auto block_max_z = fsize(block_pos.z + 1.0fz);
 
         return max_x > block_min_x and min_x < block_max_x and max_y > block_min_y and min_y < block_max_y and max_z > block_min_z and min_z < block_max_z;
     }
@@ -319,7 +317,7 @@ namespace craftbuild {
 
         static auto g_selection_box_shader = to_gstring(SELECTION_BOX_SHADER);
 
-        Ref<Shader> shader;
+        auto shader = Ref<Shader>();
         shader.instantiate();
 
         if (FileAccess::file_exists(g_selection_box_shader)) {
@@ -353,12 +351,12 @@ namespace craftbuild {
     }
 
     auto Player::get_face(Pos3D<fsize> const& n) -> Face {
-        if (n == Pos3D<fsize>(0, 1, 0))  return Face::TOP;
-        if (n == Pos3D<fsize>(0, -1, 0)) return Face::BOTTOM;
-        if (n == Pos3D<fsize>(1, 0, 0))  return Face::LEFT;
-        if (n == Pos3D<fsize>(-1, 0, 0)) return Face::RIGHT;
-        if (n == Pos3D<fsize>(0, 0, 1))  return Face::FRONT;
-        if (n == Pos3D<fsize>(0, 0, -1)) return Face::BACK;
+        if (n == Pos3D(0.0fz, 1.0fz, 0.0fz))  return Face::TOP;
+        if (n == Pos3D(0.0fz, -1.0fz, 0.0fz)) return Face::BOTTOM;
+        if (n == Pos3D(1.0fz, 0.0fz, 0.0fz))  return Face::LEFT;
+        if (n == Pos3D(-1.0fz, 0.0fz, 0.0fz)) return Face::RIGHT;
+        if (n == Pos3D(0.0fz, 0.0fz, 1.0fz))  return Face::FRONT;
+        if (n == Pos3D(0.0fz, 0.0fz, -1.0fz)) return Face::BACK;
         return Face::TOP;
     }
 

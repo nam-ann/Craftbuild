@@ -80,8 +80,8 @@ export namespace craftbuild {
         auto unload_distant_chunks() -> void;
 
         auto set_seed_and_world_name(i32 seed, std::string_view name) -> void;
-        auto set_render_distance(i32 rd) -> void;
-        auto set_cpu_sleep_time(i32 stc) -> void;
+        auto set_render_distance(u32 rd) -> void;
+        auto set_cpu_sleep_time(u32 stc) -> void;
 
         auto chat(std::string_view message) -> std::string;
 

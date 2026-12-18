@@ -3,6 +3,7 @@ module;
 #include <defs.hpp>
 
 DISABLE_WARNING
+#include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -43,7 +44,7 @@ export namespace craftbuild {
         Gamemode gamemode = Gamemode::SURVIVAL;
 
         // Camera
-        Camera3D* camera = nullptr;
+        Camera3D* camera;
         f32 sensitivity = 0.0043f;
         f32 mouse_pitch = 0.0f;
         
@@ -55,7 +56,7 @@ export namespace craftbuild {
         i8 hp = 20;
 
         // World
-        void* world_ptr = nullptr;
+        Node3D* main_ptr;
         Dictionary hit;
         MeshInstance3D* selection_box;
 

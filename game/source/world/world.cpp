@@ -132,7 +132,7 @@ namespace craftbuild {
                 }
 
                 auto lock = std::unique_lock(loop_mutex);
-                loop_cv.wait_for(lock, std::chrono::milliseconds(cpu_sleep_time));
+                loop_cv.wait_for(lock, cpu_sleep_time);
             }
         };
 
@@ -190,7 +190,7 @@ namespace craftbuild {
 
         process_cell(0, 0);
 
-        for (auto r : std::views::iota(1, render_distance + 1)) {
+        for (auto r : std::views::iota(1, i32(render_distance) + 1)) {
             for (auto x : std::views::iota(-r, r + 1)) {
                 process_cell(x, -r);
                 process_cell(x, r);
@@ -407,6 +407,7 @@ namespace craftbuild {
                     auto& player_pos = players[player_name].pos;
                     auto const dx = std::abs(chunk_pos.x - i32(std::floor(player_pos.x / Chunk::WIDTH)));
                     auto const dz = std::abs(chunk_pos.y - i32(std::floor(player_pos.z / Chunk::WIDTH)));
+
                     if (dx <= unload_dist and dz <= unload_dist) still_viewing_chunks.insert(chunk_pos);
                 }
             }
@@ -443,8 +444,8 @@ namespace craftbuild {
         world_name = name;
     }
 
-    auto World::set_render_distance(i32 rd) -> void { render_distance = rd; }
-    auto World::set_cpu_sleep_time(i32 stc) -> void { cpu_sleep_time = stc; }
+    auto World::set_render_distance(u32 rd) -> void { render_distance = rd; }
+    auto World::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::microseconds(stc); }
 
     auto World::chat(std::string_view msg) -> std::string {
         if (msg.empty()) return "";

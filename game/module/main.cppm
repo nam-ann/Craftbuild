@@ -62,7 +62,7 @@ export namespace craftbuild {
         std::string player_name = "Player";
         std::tuple<String, i32> server_socket = std::tuple(String("127.0.0.1"), 8888);
 
-        void* player_ptr = nullptr;
+        Node3D* player_ptr = nullptr;
         mutable std::shared_mutex player_mutex;
 
         std::atomic<fsize> player_x = 0.0fz;
@@ -102,8 +102,9 @@ export namespace craftbuild {
         auto submit_jobs() -> void;
 		auto upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState;
         auto create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void;
+        auto create_chunk_occluder(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void;
         auto update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
-        auto unload_distant_chunks() -> void;
+        auto update_distant_chunks() -> void;
 
         auto get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
         auto get_or_create_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
@@ -123,9 +124,10 @@ export namespace craftbuild {
 
         auto get_player_position() -> Vector3;
         auto set_seed_and_world_name(i32 seed, const String name) -> void;
-        auto set_render_distance(i32 rd) -> void;
-        auto set_cpu_sleep_time(i32 stc) -> void;
-        auto set_server_socket(String ip, int32_t port) -> void;
+        auto set_simulate_distance(u32 sd) -> void;
+        auto set_render_distance(u32 rd) -> void;
+        auto set_cpu_sleep_time(u32 stc) -> void;
+        auto set_server_socket(String ip, i32 port) -> void;
 
         static auto _bind_methods() -> void;
 

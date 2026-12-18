@@ -33,13 +33,35 @@ namespace craftbuild {
         try {
             for (auto& mesh_instance : mesh_instances) {
                 if (mesh_instance) mesh_instance->queue_free();
+                mesh_instance = nullptr;
             }
+
             if (collision_body) collision_body->queue_free();
             if (collision_shape) collision_shape->queue_free();
+            if (occluder_instance) occluder_instance->queue_free();
             if (multi_mesh_instance) multi_mesh_instance->queue_free();
             if (dynamic_body) dynamic_body->queue_free();
+
+            collision_body = nullptr;
+            collision_shape = nullptr;
+            occluder_instance = nullptr;
+            multi_mesh_instance = nullptr;
+            dynamic_body = nullptr;
         }
 		catch (...) { log<LogType::ERROR>("Exception occurred while clearing ChunkRender"); }
+    }
+
+    auto ChunkRender::simplify() noexcept -> void {
+        try {
+            if (collision_body) collision_body->queue_free();
+            if (collision_shape) collision_shape->queue_free();
+            if (occluder_instance) occluder_instance->queue_free();
+
+            collision_body = nullptr;
+            collision_shape = nullptr;
+            occluder_instance = nullptr;
+        }
+        catch (...) { log<LogType::ERROR>("Exception occurred while simplifying ChunkRender"); }
     }
 
     void Chunk::clear() {

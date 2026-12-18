@@ -150,32 +150,13 @@ namespace craftbuild {
                     }
                     else client.send_queue.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
                 }
-                else if (message.content == "std::unordered_set block") {
+                else if (message.content == "Set block") {
                     server.set_global_block_id(std::stoi(message.arguments[0]), std::stoi(message.arguments[1]), std::stoi(message.arguments[2]), std::stoi(message.arguments[3]));
                     client.send_queue.store({ "Block set" });
                 }
                 else if (message.content == "Get players data") {
                     auto const players_data = server.serialize_players();
                     client.send_queue.store({ "Players data", { players_data } });
-                }
-                else if (message.content == "std::unordered_set seed and world name") {
-                    auto const seed = std::stoi(message.arguments[0]);
-                    auto const& world_name = message.arguments[1];
-
-                    server.set_seed_and_world_name(seed, world_name);
-                    client.send_queue.store({ "std::unordered_set" });
-                }
-                else if (message.content == "std::unordered_set render distance") {
-                    auto const rd = std::stoi(message.arguments[0]);
-
-                    server.set_render_distance(rd);
-                    client.send_queue.store({ "std::unordered_set" });
-                }
-                else if (message.content == "std::unordered_set sleep time CPU") {
-                    auto const stc = std::stoi(message.arguments[0]);
-
-                    server.set_cpu_sleep_time(stc);
-                    client.send_queue.store({ "std::unordered_set" });
                 }
                 else if (message.content == "Update player pos") {
                     auto const pos = Pos3D{

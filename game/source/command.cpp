@@ -51,7 +51,7 @@ namespace craftbuild {
     }
 
 	auto CommandInterpreter::is_valid_coordinate(i64 x, i64 y, i64 z) -> bool {
-        return x >= -World::RANGE and x <= World::RANGE and y >= 0 and y <= Chunk::HEIGHT and z >= -World::RANGE and z <= World::RANGE;
+        return -x <= World::RANGE and x <= World::RANGE and y >= 0 and y <= Chunk::HEIGHT and -z <= World::RANGE and z <= World::RANGE;
     }
 
     auto CommandInterpreter::execute_command(std::string_view command_line) -> std::string {
@@ -103,7 +103,7 @@ namespace craftbuild {
             }
 
             world->set_global_block_id(block_registry::get_id(block_type), x, y, z);
-            output = "std::unordered_set block {} at {}"f(block_type, Pos3D(x, y, z));
+            output = "Set block {} at {}"f(block_type, Pos3D(x, y, z));
             log<LogType::INFO>(output);
         }
         catch (std::exception const&) {
@@ -226,8 +226,8 @@ namespace craftbuild {
         /*
         if (not world_ptr) return "";
 
-        auto const world = static_cast<World*>(world_ptr);
-        auto const sun = world->get_node<Sun>("CraftSky");
+        auto const world_ptr = static_cast<World*>(world_ptr);
+        auto const sun = world_ptr->get_node<Sun>("CraftSky");
         auto output = ""s;
         
         if (args.size() < 3) {
