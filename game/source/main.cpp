@@ -132,7 +132,7 @@ namespace craftbuild {
         if (not server_ptr) {
             if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
                 last_sent_pos = player_pos;
-                send_queue.store({ "Update player_ptr pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
+                send_queue.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
 
             static auto last_sent_get_player_request = std::chrono::steady_clock::now();
@@ -854,11 +854,6 @@ namespace craftbuild {
     }
 
     auto Main::update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
-        if (mesh.is_null() or mesh->get_surface_count() == 0) {
-            if (chunk_render.mesh_instances[submesh_idx]) chunk_render.mesh_instances[submesh_idx]->set_mesh(Ref<ArrayMesh>());
-            return;
-        }
-
         if (not chunk_render.mesh_instances[submesh_idx]) {
             auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
