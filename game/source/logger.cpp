@@ -55,7 +55,7 @@ namespace craftbuild {
 
         if (file_dump.empty()) return;
 
-        static auto const log_file = [] {
+        static auto log_file = [] {
             auto const time = get_tm_time();
             auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("user://game/logs/{:%Y.%m.%d %H-%M-%S}.txt"f(time)));
             auto const std_path = real_path.utf8().get_data();
