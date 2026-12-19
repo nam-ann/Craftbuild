@@ -21,31 +21,30 @@ namespace craftbuild {
         auto current_token = ""s;
         bool in_quotes = false;
 
-        for (auto i : std::views::iota(0uz, input.size())) {
-            auto const c = input[i];
-
+        for (auto c : input) {
             switch (c) {
             case '"':
                 in_quotes = not in_quotes;
 
                 if (not current_token.empty()) {
-                    tokens.push_back(current_token);
+                    tokens.emplace_back(std::move(current_token));
                     current_token.clear();
                 }
                 break;
 
             case ' ':
                 if (not in_quotes and not current_token.empty()) {
-                    tokens.push_back(current_token);
+                    tokens.emplace_back(std::move(current_token));
                     current_token.clear();
                 }
+                else current_token += ' ';
                 break;
 
-            default: current_token += c;
+            default: current_token += c; break;
             }
         }
 
-        if (not current_token.empty()) tokens.push_back(current_token);
+        if (not current_token.empty()) tokens.emplace_back(std::move(current_token));
 
         return tokens;
     }

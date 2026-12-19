@@ -312,10 +312,7 @@ namespace craftbuild {
     }
 
     auto Player::create_selection_box_material() -> Ref<ShaderMaterial> {
-        auto mat = Ref<ShaderMaterial>();
-        mat.instantiate();
-
-        static auto g_selection_box_shader = to_gstring(SELECTION_BOX_SHADER);
+        static auto const g_selection_box_shader = to_gstring(SELECTION_BOX_SHADER);
 
         auto shader = Ref<Shader>();
         shader.instantiate();
@@ -330,7 +327,10 @@ namespace craftbuild {
         }
         else log<LogType::ERROR>("Shader file not found at: {}"f(SELECTION_BOX_SHADER));
 
+        auto mat = Ref<ShaderMaterial>();
+        mat.instantiate();
         mat->set_shader(shader);
+
         return mat;
     }
 

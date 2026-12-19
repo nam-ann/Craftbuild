@@ -20,21 +20,22 @@ namespace craftbuild {
     auto Server::_ready() -> void {
         start_log_thread();
 
+        meta_registry::register_metadata("cutout");
         meta_registry::register_metadata("transparent");
 
-        block_registry::register_block<Air>("Air", "");
-        block_registry::register_block<Grass>("Grass Block", "");
-        block_registry::register_block<Dirt>("Dirt", "");
-        block_registry::register_block<Stone>("Stone", "");
-        block_registry::register_block<Pebble>("Pebble", "");
-        block_registry::register_block<OakLog>("Oak Log", "");
-        block_registry::register_block<OakPlanks>("Oak Planks", "");
-        block_registry::register_block<OakLeaves>("Oak Leaves", "");
-        block_registry::register_block<DiamondBlock>("Diamond Block", "");
-        block_registry::register_block<DiamondOre>("Diamond Ore", "");
-        block_registry::register_block<Bedrock>("Bedrock", "");
+        block_registry::register_block<Air>          ("Air"           , "");
+        block_registry::register_block<Grass>        ("Grass Block"   , "");
+        block_registry::register_block<Dirt>         ("Dirt"          , "");
+        block_registry::register_block<Stone>        ("Stone"         , "");
+        block_registry::register_block<Pebble>       ("Pebble"        , "");
+        block_registry::register_block<OakLog>       ("Oak Log"       , "");
+        block_registry::register_block<OakPlanks>    ("Oak Planks"    , "");
+        block_registry::register_block<OakLeaves>    ("Oak Leaves"    , "");
+        block_registry::register_block<DiamondBlock> ("Diamond Block" , "");
+        block_registry::register_block<DiamondOre>   ("Diamond Ore"   , "");
+        block_registry::register_block<Bedrock>      ("Bedrock"       , "");
         block_registry::register_block<RedstoneBlock>("Redstone Block", "");
-        block_registry::register_block<RedstoneDust>("Redstone Dust", "");
+        block_registry::register_block<RedstoneDust> ("Redstone Dust" , "");
 
         auto plains = Biome();
         plains.base_height = 5.0f;

@@ -43,30 +43,31 @@ export namespace craftbuild {
         std::vector<i32> indices;
         std::vector<Pos2D<fsize>> uvs;
         std::vector<Pos2D<fsize>> uvs_layer;
+    };
+
+    struct RenderData final {
+        MeshData opaque_mesh;
+        MeshData cutout_mesh;
+        MeshData transparent_mesh;
+
         std::vector<Pos3D<fsize>> collision_faces;
+        std::vector<Pos3D<fsize>> occluder_faces;
         std::vector<ComplexBlockInstance> complex_instance;
     };
 
-    class MeshesData final {
-        std::array<MeshData, 4> sub;
+    using RenderDatas = std::array<RenderData, 4>;
 
-    public:
-		auto operator[](u8 idx) -> MeshData& { return sub[idx]; }
-    };
+    enum class RenderType : u8 { OPAQUE, CUTOUT, TRANSPARENT };
 
-    class FaceMask final {
-        u32 value = 0udw;
-
-    public:
-        static constexpr auto BACK_FACE_BIT = 0x80000000udw;
+    struct FaceMask final {
+        i32 layer = 0dw;
+        bool back_face = false;
+        RenderType render_type = RenderType::OPAQUE;
 
         constexpr FaceMask();
-        constexpr FaceMask(i32 layer, bool back_face);
+        constexpr FaceMask(i32 layer, bool back_face, RenderType render_type);
 
-        auto layer() const -> i32;
-        auto back_face() const -> bool;
-
-        auto operator==(FaceMask const& other) const -> bool;
+        constexpr auto operator==(const FaceMask& other) const -> bool;
     };
 
     struct ChunkRender final {
@@ -79,7 +80,7 @@ export namespace craftbuild {
         StaticBody3D* dynamic_body = nullptr;
         mutable std::shared_mutex data_mutex;
 
-        std::unique_ptr<MeshesData> pending_meshes_data = nullptr;
+        std::unique_ptr<RenderDatas> pending_meshes_data = nullptr;
         mutable std::shared_mutex mesh_mutex;
 
         auto clear() noexcept -> void;

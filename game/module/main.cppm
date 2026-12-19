@@ -56,7 +56,9 @@ export namespace craftbuild {
         std::unordered_set<Pos2D<i32>> requested_chunks;
         mutable std::mutex requested_chunks_mutex;
 
-        Ref<ShaderMaterial> world_material;
+        Ref<ShaderMaterial> world_opaque_material;
+        Ref<ShaderMaterial> world_cutout_material;
+        Ref<ShaderMaterial> world_transparent_material;
         std::atomic<i32> world_seed = 0;
         std::string world_name = "My World";
         std::string player_name = "Player";

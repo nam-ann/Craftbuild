@@ -14,20 +14,10 @@ module game.world.chunk;
 namespace std { namespace views = ranges::views; }
 
 namespace craftbuild {
-    constexpr FaceMask::FaceMask() {}
-    constexpr FaceMask::FaceMask(i32 layer, bool back_face) : value((layer + 1) | (back_face ? BACK_FACE_BIT : 0)) {}
-
-    auto FaceMask::layer() const -> i32 {
-        return (value & ~BACK_FACE_BIT) - 1;
-    }
-
-    auto FaceMask::back_face() const -> bool {
-        return (u32(value) & BACK_FACE_BIT) != 0;
-    }
-
-    auto FaceMask::operator==(FaceMask const& other) const -> bool {
-        return value == other.value;
-    }
+    constexpr FaceMask::FaceMask() = default;
+    constexpr FaceMask::FaceMask(i32 layer, bool back_face, RenderType render_type) : layer(layer), back_face(back_face), render_type(render_type) {}
+    
+    constexpr auto FaceMask::operator==(const FaceMask&) const -> bool = default;
 
     auto ChunkRender::clear() noexcept -> void {
         try {
@@ -168,7 +158,7 @@ namespace craftbuild {
         for (auto const& [meta, data] : default_metadatas) set_block_metadata(pos, meta, data);
 
         auto const& default_tags = block_registry::get_block(block_id).init_tags();
-        for (auto tag : default_tags) tag_block(pos, tag);
+        for (auto tag : default_tags) tag_ids[pos].emplace(tag);
     }
 
     auto Chunk::tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void {
@@ -358,21 +348,27 @@ namespace craftbuild {
     static auto get_submesh_index(u8 y) -> u8 { return std::clamp(y / (Chunk::HEIGHT / 4), 0, 3); }
 
     auto Chunk::generate_mesh(ChunkRender& mesh, std::array<std::shared_ptr<Chunk>, 4> neighbors) -> void {
-        auto chunk_data_ptr = std::make_unique<MeshesData>();
+        auto chunk_data_ptr = std::make_unique<RenderDatas>();
         auto& chunk_data = *chunk_data_ptr;
 
-        for (auto i : std::views::iota(0, 4)) {
-            auto& data = chunk_data[i];
+        auto reserve = [](MeshData& mesh_data) {
+            mesh_data.vertices.reserve(1024);
+            mesh_data.normals.reserve(1024);
+            mesh_data.indices.reserve(1536);
+            mesh_data.uvs.reserve(1024);
+            mesh_data.uvs_layer.reserve(1024);
+        };
 
-            data.vertices.reserve(1024);
-            data.normals.reserve(1024);
-            data.indices.reserve(1536);
-            data.uvs.reserve(1024);
-            data.uvs_layer.reserve(1024);
+        for (auto& data : chunk_data) {
+            reserve(data.opaque_mesh);
+            reserve(data.cutout_mesh);
+            reserve(data.transparent_mesh);
             data.collision_faces.reserve(1536);
+            data.occluder_faces.reserve(1536);
         }
 
         auto const AIR = block_registry::get_id("Air");
+        auto const CUTOUT = tag_registry::get_id("cutout");
         auto const TRANSPARENT = tag_registry::get_id("transparent");
 
         auto mutexes_to_lock = std::vector<std::shared_mutex*>{};
@@ -392,34 +388,58 @@ namespace craftbuild {
             return block_registry::get_block(id).get_texture_layer(Face::TOP) == -1;
         };
 
-        auto transparent = [this, &neighbors, AIR, TRANSPARENT, &is_complex_block](i32 bx, u8 by, i32 bz) -> bool {
+        auto block_n_tag = [this, &neighbors](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, std::unordered_set<u32> const*>> {
             if (bx < Chunk::WIDTH and bx >= 0 and bz < Chunk::WIDTH and bz >= 0) {
-                auto id = get_block({ u8(bx), by, u8(bz) });
-                if (id == AIR or is_complex_block(id)) return true;
-
-                auto tag_ptr = get_tag({ u8(bx), by, u8(bz) });
-                return tag_ptr and tag_ptr->contains(TRANSPARENT);
+                auto const pos = Pos3D(u8(bx), by, u8(bz));
+                return std::tuple(get_block(pos), get_tag(pos));
             }
 
             auto const nid = bx >= Chunk::WIDTH ? 0 :
-                             bx < 0             ? 1 :
+                             bx <  0            ? 1 :
                              bz >= Chunk::WIDTH ? 2 :
-                             bz < 0             ? 3 : 0;
+                             bz <  0            ? 3 : 0;
 
             auto const& neighbor_ptr = neighbors[nid];
-			if (not neighbor_ptr) return true;
+            if (not neighbor_ptr) return std::nullopt;
 
-			auto& neighbor = *neighbor_ptr;
-            if (not neighbor.generated.load(std::memory_order::acquire)) return true;
+            auto& neighbor = *neighbor_ptr;
+            if (not neighbor.generated.load(std::memory_order::acquire)) return std::nullopt;
 
-            auto lx = u8((bx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
             auto lz = u8((bz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
+            auto lx = u8((bx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
 
-            auto const id = neighbor.get_block({ lx, by, lz });
-            if (id == AIR or is_complex_block(id)) return true;
+            auto const pos = Pos3D(lx, by, lz);
+            return std::tuple(neighbor.get_block(pos), neighbor.get_tag(pos));
+        };
 
-			auto const tag_ptr = neighbor.get_tag({ lx, by, lz });
-            return tag_ptr and tag_ptr->contains(TRANSPARENT);
+        auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderType {
+            auto const block = block_n_tag(bx, by, bz);
+            
+            if (not block) return RenderType::CUTOUT;
+            auto const [id, tag_ptr] = block.value();
+
+            if (id == AIR) return RenderType::CUTOUT;
+            if (is_complex_block(id)) return RenderType::TRANSPARENT;
+
+            return tag_ptr and tag_ptr->contains(CUTOUT)      ? RenderType::CUTOUT :
+                   tag_ptr and tag_ptr->contains(TRANSPARENT) ? RenderType::TRANSPARENT : RenderType::OPAQUE;
+        };
+
+        auto visible = [AIR, &render_type](Pos3D<i32> current, Pos3D<i32> neighbor) {
+            auto curr_type = render_type(current.x, current.y, current.z);
+            auto neigh_type = render_type(neighbor.x, neighbor.y, neighbor.z);
+
+            switch (curr_type) {
+            case RenderType::OPAQUE:
+            case RenderType::CUTOUT:
+                return neigh_type != RenderType::OPAQUE;
+                break;
+            case RenderType::TRANSPARENT:
+                return neigh_type != RenderType::OPAQUE and current != neighbor;
+                break;
+            }
+
+            return false;
         };
 
         auto get_block_layer = [this, AIR, &is_complex_block](u8 bx, u8 by, u8 bz, Face face) -> i32 {
@@ -448,7 +468,7 @@ namespace craftbuild {
             while (x[d] < dims[d]) {
                 auto const _ = RAII([&x, d] { ++x[d]; });
 
-                std::ranges::fill(mask, FaceMask(-1, false));
+                std::ranges::fill(mask, FaceMask(-1, false, RenderType::OPAQUE));
 
                 x[v] = 0;
                 while (x[v] < dims[v]) {
@@ -458,16 +478,16 @@ namespace craftbuild {
                     while (x[u] < dims[u]) {
                         auto const _ = RAII([&x, u] { ++x[u]; });
 
-                        auto const a_trans = transparent(x[0], x[1], x[2]);
-                        auto const b_trans = transparent(x[0] + q[0], x[1] + q[1], x[2] + q[2]);
+                        auto const a = Pos3D(x[0], x[1], x[2]);
+                        auto const b = Pos3D(x[0] + q[0], x[1] + q[1], x[2] + q[2]);
 
-                        if (x[d] >= 0 and not a_trans and b_trans) {
+                        if (x[d] >= 0 and visible(a, b)) {
                             auto const layer = get_block_layer(x[0], x[1], x[2], front_faces[d]);
-                            if (layer >= 0) mask[x[u] + x[v] * dims[u]] = FaceMask(layer, false);
+                            if (layer >= 0) mask[x[u] + x[v] * dims[u]] = FaceMask(layer, false, render_type(a.x, a.y, a.z));
                         }
-                        else if (x[d] + 1 < dims[d] and a_trans and not b_trans) {
+                        else if (x[d] + 1 < dims[d] and visible(b, a)) {
                             auto const layer = get_block_layer(x[0] + q[0], x[1] + q[1], x[2] + q[2], back_faces[d]);
-                            if (layer >= 0) mask[x[u] + x[v] * dims[u]] = FaceMask(layer, true);
+                            if (layer >= 0) mask[x[u] + x[v] * dims[u]] = FaceMask(layer, true, render_type(b.x, b.y, b.z));
                         }
                     }
                 }
@@ -477,7 +497,7 @@ namespace craftbuild {
 
                     while (i < dims[u]) {
                         auto const current_face = mask[i + j * dims[u]];
-                        if (current_face.layer() < 0) {
+                        if (current_face.layer < 0) {
                             ++i;
                             continue;
                         }
@@ -507,7 +527,9 @@ namespace craftbuild {
                         auto const s_idx = get_submesh_index(avg_y);
 
                         auto& data = chunk_data[s_idx];
-                        auto vertex_offset = data.vertices.size();
+                        auto& mesh_data =
+                            current_face.render_type == RenderType::OPAQUE ? data.opaque_mesh :
+                            current_face.render_type == RenderType::CUTOUT ? data.cutout_mesh : data.transparent_mesh;
 
                         auto const p0 = Pos3D(start[0], start[1], start[2]);
                         auto const p1 = Pos3D(start[0] + du[0], start[1] + du[1], start[2] + du[2]);
@@ -520,21 +542,25 @@ namespace craftbuild {
                             auto const dz = p.z - p0.z;
 
                             auto const result =
-                                d == 0 ? Pos2D(current_face.back_face() ? height - dz : dz, width - dy) :
-                                d == 1 ? Pos2D(dx, current_face.back_face() ? height - dz : dz) :
-                                         Pos2D(current_face.back_face() ? width - dx : dx, height - dy);
+                                d == 0 ? Pos2D(current_face.back_face ? height - dz : dz, width - dy) :
+                                d == 1 ? Pos2D(dx, current_face.back_face ? height - dz : dz) :
+                                         Pos2D(current_face.back_face ? width - dx : dx, height - dy);
 
                             return result;
                         };
 
-                        auto& vertices        = data.vertices;
-                        auto& normals         = data.normals;
-                        auto& indices         = data.indices;
-                        auto& uvs             = data.uvs;
-                        auto& uvs_layer       = data.uvs_layer;
-                        auto& collision_faces = data.collision_faces;
+                        auto& vertices        = mesh_data.vertices;
+                        auto& normals         = mesh_data.normals;
+                        auto& indices         = mesh_data.indices;
+                        auto& uvs             = mesh_data.uvs;
+                        auto& uvs_layer       = mesh_data.uvs_layer;
 
-                        if (not current_face.back_face()) {
+                        auto& collision_faces = data.collision_faces;
+                        auto& occluder_faces  = data.occluder_faces;
+
+                        auto vertex_offset = vertices.size();
+
+                        if (not current_face.back_face) {
                             vertices.push_back(p0); vertices.push_back(p1);
                             vertices.push_back(p2); vertices.push_back(p3);
 
@@ -555,11 +581,11 @@ namespace craftbuild {
 
                         auto normal = Pos3D(0.0fz, 0.0fz, 0.0fz);
 
-                        (d == 0 ? normal.x : d == 1 ? normal.y : normal.z) = current_face.back_face() ? -1.0fz : 1.0fz;
+                        (d == 0 ? normal.x : d == 1 ? normal.y : normal.z) = current_face.back_face ? -1.0fz : 1.0fz;
 
                         for (auto n : std::views::iota(0, 4)) normals.push_back(normal);
 
-                        auto layer_uv = Pos2D(f32(current_face.layer()), 0.0f);
+                        auto layer_uv = Pos2D(f32(current_face.layer), 0.0f);
                         for (auto n : std::views::iota(0, 4)) uvs_layer.push_back(layer_uv);
 
                         indices.push_back(i32(vertex_offset)); indices.push_back(i32(vertex_offset + 2)); indices.push_back(i32(vertex_offset + 1));
@@ -572,9 +598,18 @@ namespace craftbuild {
                         collision_faces.push_back(vertices[vertex_offset + 3]);
                         collision_faces.push_back(vertices[vertex_offset + 2]);
 
+                        if (current_face.render_type == RenderType::OPAQUE) {
+                            occluder_faces.push_back(vertices[vertex_offset    ]);
+                            occluder_faces.push_back(vertices[vertex_offset + 2]);
+                            occluder_faces.push_back(vertices[vertex_offset + 1]);
+                            occluder_faces.push_back(vertices[vertex_offset + 0]);
+                            occluder_faces.push_back(vertices[vertex_offset + 3]);
+                            occluder_faces.push_back(vertices[vertex_offset + 2]);
+                        }
+
                         for (auto v_idx : std::views::iota(0, height))
                             for (auto u_idx : std::views::iota(0, width))
-                                mask[i + u_idx + (j + v_idx) * dims[u]] = FaceMask(-1, false);
+                                mask[i + u_idx + (j + v_idx) * dims[u]] = FaceMask(-1, false, RenderType::OPAQUE);
 
                         i += width;
                     }

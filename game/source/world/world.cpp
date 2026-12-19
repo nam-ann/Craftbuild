@@ -445,7 +445,7 @@ namespace craftbuild {
     }
 
     auto World::set_render_distance(u32 rd) -> void { render_distance = rd; }
-    auto World::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::microseconds(stc); }
+    auto World::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }
 
     auto World::chat(std::string_view msg) -> std::string {
         if (msg.empty()) return "";

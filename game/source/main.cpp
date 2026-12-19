@@ -39,13 +39,16 @@ using namespace std::literals;
 namespace std { namespace views = ranges::views; }
 
 namespace craftbuild {
-    static constexpr auto VOXEL_SHADER = "res://assets/shaders/visual.gdshader"fs;
+    static constexpr auto VOXEL_OPAQUE_SHADER = "res://assets/shaders/visual_opaque.gdshader"fs;
+    static constexpr auto VOXEL_CUTOUT_SHADER = "res://assets/shaders/visual_cutout.gdshader"fs;
+    static constexpr auto VOXEL_TRANSPARENT_SHADER = "res://assets/shaders/visual_transparent.gdshader"fs;
     static constexpr auto MAX_UPLOADS = 6;
     static constexpr auto NEIGHBOR_OFFSETS = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
 
     auto Main::_ready() -> void {
         start_log_thread();
 
+        meta_registry::register_metadata("cutout");
         meta_registry::register_metadata("transparent");
         
         block_registry::register_block<Air>          ("Air"           , "");
@@ -216,23 +219,30 @@ namespace craftbuild {
     auto Main::init_multiplayer() -> void { start_network_thread(); }
 
     auto Main::setup_voxel_material() -> void {
-        static auto const g_voxel_shader = to_gstring(VOXEL_SHADER);
+        static auto const g_voxel_opaque_shader = to_gstring(VOXEL_OPAQUE_SHADER);
+        static auto const g_voxel_cutout_shader = to_gstring(VOXEL_CUTOUT_SHADER);
+        static auto const g_voxel_transparent_shader = to_gstring(VOXEL_TRANSPARENT_SHADER);
+        
+        auto create_mat = [](Ref<ShaderMaterial>& mat, std::string_view path, String const& g_path) {
+            auto shader = Ref<Shader>();
+            shader.instantiate();
 
-        auto shader = Ref<Shader>();
-        shader.instantiate();
+            if (FileAccess::file_exists(g_path)) {
+                auto const file = FileAccess::open(g_path, FileAccess::READ);
 
-        if (FileAccess::file_exists(g_voxel_shader)) {
-            auto const file = FileAccess::open(g_voxel_shader, FileAccess::READ);
+                if (file.is_valid()) shader->set_code(file->get_as_text());
+                else log<LogType::ERROR>("Failed to open shader file at: {}"f(path));
+            }
+            else log<LogType::ERROR>("Shader file not found at: {}"f(path));
 
-            if (file.is_valid()) shader->set_code(file->get_as_text());
-			else log<LogType::ERROR>("Failed to open shader file at: {}"f(VOXEL_SHADER));
-        }
-        else log<LogType::ERROR>("Shader file not found at: {}"f(VOXEL_SHADER));
+            mat.instantiate();
+            mat->set_shader(shader);
+            mat->set_shader_parameter("u_texture_array", atlas_texture::atlas_texture);
+        };
 
-        world_material = Ref<ShaderMaterial>();
-        world_material.instantiate();
-        world_material->set_shader(shader);
-        world_material->set_shader_parameter("u_texture_array", atlas_texture::atlas_texture);
+        create_mat(world_opaque_material, VOXEL_OPAQUE_SHADER, g_voxel_opaque_shader);
+        create_mat(world_cutout_material, VOXEL_CUTOUT_SHADER, g_voxel_cutout_shader);
+        create_mat(world_transparent_material, VOXEL_TRANSPARENT_SHADER, g_voxel_transparent_shader);
     }
 
     auto Main::start_log_thread() -> void {
@@ -657,22 +667,48 @@ namespace craftbuild {
         auto const p_cx = i32(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
         auto const p_cy = i32(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
 
-        static auto vertices = PackedVector3Array();
-        static auto normals = PackedVector3Array();
-        static auto indices = PackedInt32Array();
-        static auto uvs = PackedVector2Array();
-        static auto uvs_layer = PackedVector2Array();
-
         static auto total_collision_faces = PackedVector3Array();
+        static auto total_occluder_faces = PackedVector3Array();
 
         auto const rng = chunks_to_upload.size() <= MAX_UPLOADS
             ? std::ranges::subrange(chunks_to_upload)
             : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
+        auto create_array = [](MeshData const& data) -> Array {
+            static auto vertices = PackedVector3Array();
+            static auto normals = PackedVector3Array();
+            static auto indices = PackedInt32Array();
+            static auto uvs = PackedVector2Array();
+            static auto uvs_layer = PackedVector2Array();
+
+            vertices.resize(data.vertices.size());
+            normals.resize(data.normals.size());
+            indices.resize(data.indices.size());
+            uvs.resize(data.uvs.size());
+            uvs_layer.resize(data.uvs_layer.size());
+
+            std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
+            std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
+            std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
+            std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
+            std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
+
+            auto array = Array();
+            array.resize(Mesh::ARRAY_MAX);
+
+            array[Mesh::ARRAY_VERTEX] = vertices;
+            array[Mesh::ARRAY_NORMAL] = normals;
+            array[Mesh::ARRAY_INDEX] = indices;
+            array[Mesh::ARRAY_TEX_UV] = uvs;
+            array[Mesh::ARRAY_TEX_UV2] = uvs_layer;
+
+            return array;
+        };
+
         for (auto& chunk_pos : rng) {
             auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
 
-            auto chunk_data_ptr = std::unique_ptr<MeshesData>();
+            auto chunk_data_ptr = std::unique_ptr<RenderDatas>();
             {
                 auto const lock = std::lock_guard(chunk_render.mesh_mutex);
                 if (not chunk_render.pending_meshes_data) continue;
@@ -685,36 +721,33 @@ namespace craftbuild {
 
             auto& chunk_data = *chunk_data_ptr;
             total_collision_faces.clear();
+            total_occluder_faces.clear();
 
             for (auto sub_idx : std::views::iota(0, 4)) {
                 auto& data = chunk_data[sub_idx];
 
-                if (not data.vertices.empty()) {
-                    vertices.resize(data.vertices.size());
-                    normals.resize(data.normals.size());
-                    indices.resize(data.indices.size());
-                    uvs.resize(data.uvs.size());
-                    uvs_layer.resize(data.uvs_layer.size());
+                auto& opaque_mesh = data.opaque_mesh;
+                auto& cutout_mesh = data.cutout_mesh;
+                auto& transparent_mesh = data.transparent_mesh;
 
-                    std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
-                    std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
-                    std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
-                    std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
-                    std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
-
-                    auto arrays = Array();
-                    arrays.resize(Mesh::ARRAY_MAX);
-
-                    arrays[Mesh::ARRAY_VERTEX] = vertices;
-                    arrays[Mesh::ARRAY_NORMAL] = normals;
-                    arrays[Mesh::ARRAY_INDEX] = indices;
-                    arrays[Mesh::ARRAY_TEX_UV] = uvs;
-                    arrays[Mesh::ARRAY_TEX_UV2] = uvs_layer;
-
+                if (not opaque_mesh.vertices.empty() or not cutout_mesh.vertices.empty() or not transparent_mesh.vertices.empty()) {
                     auto mesh = Ref<ArrayMesh>();
                     mesh.instantiate();
 
-                    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+                    if (not opaque_mesh.vertices.empty()) {
+                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(opaque_mesh));
+                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_opaque_material);
+                    }
+
+                    if (not cutout_mesh.vertices.empty()) {
+                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(cutout_mesh));
+                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_cutout_material);
+                    }
+
+                    if (not transparent_mesh.vertices.empty()) {
+                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(transparent_mesh));
+                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_transparent_material);
+                    }
 
                     {
                         auto const lock = std::unique_lock(chunk_render.data_mutex);
@@ -722,10 +755,14 @@ namespace craftbuild {
                     }
 
                     if (dx <= simulate_distance and dy <= simulate_distance) {
-                        auto const current_size = i32(total_collision_faces.size());
-                        total_collision_faces.resize(current_size + data.collision_faces.size());
+                        auto const csize = i32(total_collision_faces.size());
+                        auto const osize = i32(total_occluder_faces.size());
 
-                        std::memcpy(total_collision_faces.ptrw() + current_size, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
+                        total_collision_faces.resize(csize + data.collision_faces.size());
+                        total_occluder_faces.resize(osize + data.occluder_faces.size());
+
+                        std::memcpy(total_collision_faces.ptrw() + csize, data.collision_faces.data(), data.collision_faces.size() * sizeof(Pos3D<f32>));
+                        std::memcpy(total_occluder_faces.ptrw() + osize, data.occluder_faces.data(), data.occluder_faces.size() * sizeof(Pos3D<f32>));
                     }
                 }
 
@@ -786,7 +823,7 @@ namespace craftbuild {
             auto const lock = std::unique_lock(chunk_render.data_mutex);
 
             create_chunk_collision(chunk_render, total_collision_faces);
-            create_chunk_occluder(chunk_render, total_collision_faces);
+            create_chunk_occluder(chunk_render, total_occluder_faces);
         }
 
         return chunks_to_upload.size() == MAX_UPLOADS
@@ -857,7 +894,6 @@ namespace craftbuild {
         if (not chunk_render.mesh_instances[submesh_idx]) {
             auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
-            mi->set_material_override(world_material);
             add_child(mi);
             chunk_render.mesh_instances[submesh_idx] = mi;
         }
@@ -1079,7 +1115,7 @@ namespace craftbuild {
 
     auto Main::set_simulate_distance(u32 sd) -> void { simulate_distance = sd; }
     auto Main::set_render_distance(u32 rd) -> void { render_distance = rd; }
-    auto Main::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::microseconds(stc); }
+    auto Main::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }
     auto Main::set_server_socket(String ip, i32 port) -> void { server_socket = std::tuple(ip, port); }
     
     void Main::_bind_methods() {
