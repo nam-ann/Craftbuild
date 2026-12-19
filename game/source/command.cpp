@@ -33,11 +33,11 @@ namespace craftbuild {
                 break;
 
             case ' ':
-                if (not in_quotes and not current_token.empty()) {
+                if (in_quotes) current_token += ' ';
+                else if (not current_token.empty()) {
                     tokens.emplace_back(std::move(current_token));
                     current_token.clear();
                 }
-                else current_token += ' ';
                 break;
 
             default: current_token += c; break;

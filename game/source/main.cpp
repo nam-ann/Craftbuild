@@ -223,7 +223,7 @@ namespace craftbuild {
         static auto const g_voxel_cutout_shader = to_gstring(VOXEL_CUTOUT_SHADER);
         static auto const g_voxel_transparent_shader = to_gstring(VOXEL_TRANSPARENT_SHADER);
         
-        auto create_mat = [](Ref<ShaderMaterial>& mat, std::string_view path, String const& g_path) {
+        static auto const create_mat = [](Ref<ShaderMaterial>& mat, std::string_view path, String const& g_path) {
             auto shader = Ref<Shader>();
             shader.instantiate();
 
@@ -674,7 +674,7 @@ namespace craftbuild {
             ? std::ranges::subrange(chunks_to_upload)
             : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
-        auto create_array = [](MeshData const& data) -> Array {
+        static auto const create_array = [](MeshData const& data) -> Array {
             static auto vertices = PackedVector3Array();
             static auto normals = PackedVector3Array();
             static auto indices = PackedInt32Array();

@@ -351,7 +351,7 @@ namespace craftbuild {
         auto chunk_data_ptr = std::make_unique<RenderDatas>();
         auto& chunk_data = *chunk_data_ptr;
 
-        auto reserve = [](MeshData& mesh_data) {
+        static auto const reserve = [](MeshData& mesh_data) {
             mesh_data.vertices.reserve(1024);
             mesh_data.normals.reserve(1024);
             mesh_data.indices.reserve(1536);
