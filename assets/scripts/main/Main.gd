@@ -1,4 +1,4 @@
-extends Main
+extends Client
 
 @onready var chat_box = $ChatBox
 @onready var output = $Output

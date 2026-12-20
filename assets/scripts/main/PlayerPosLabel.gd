@@ -1,6 +1,6 @@
 extends Label
 
-@onready var main: Main = $"../../Main"
+@onready var main: Client = $"../../Client"
 
 func _process(delta: float) -> void:
 	var ppos: Vector3 = main.get_player_position()

@@ -53,7 +53,7 @@ fog_depth_end = 512.0
 adjustment_enabled = true
 adjustment_saturation = 1.08
 
-[node name="Main" type="Main" unique_id=1493251702]
+[node name="Client" type="Client" unique_id=2014993039]
 script = ExtResource("1_iywne")
 
 [node name="Player" type="Player" parent="." unique_id=2000336194]
@@ -182,7 +182,7 @@ grow_horizontal = 2
 grow_vertical = 0
 
 [node name="Sun" type="Sun" parent="." unique_id=954182571]
-transform = Transform3D(0.73168886, 0.47995627, -0.48401767, 0, 0.71007943, 0.7041211, 0.6816388, -0.5151976, 0.5195572, 0, 0, 0)
+transform = Transform3D(0.73168886, 0.4750923, -0.4887928, 0, 0.7170848, 0.6969854, 0.6816388, -0.50997645, 0.524683, 0, 0, 0)
 light_color = Color(1, 0.96, 0.87, 1)
 light_indirect_energy = 0.55
 shadow_enabled = true
