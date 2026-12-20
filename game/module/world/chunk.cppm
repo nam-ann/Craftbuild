@@ -17,17 +17,13 @@ export module game.world.chunk;
 import std;
 
 import misc.pos;
-import misc.raii;
-import misc.string;
 import misc.number;
 import misc.multi_array;
 import game.core;
-import game.block;
-import game.logger;
-import game.world.cave;
-import game.world.biome;
-import game.world.terrain;
-import game.block.block_data;
+import game.world.block;
+import game.world.block.block_data;
+import game.world.generation.biome;
+import game.world.generation.terrain;
 
 using namespace godot;
 

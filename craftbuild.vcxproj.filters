@@ -20,58 +20,58 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="game\source\main.cpp">
+    <ClCompile Include="game\source\host\client\client.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\player\player.cpp">
+    <ClCompile Include="game\source\host\client\player.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\block\block.cppm">
+    <ClCompile Include="game\module\world\block\block.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\block\normal_blocks.cppm">
+    <ClCompile Include="game\module\world\block\normal_blocks.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\main.cppm">
+    <ClCompile Include="game\module\host\client\client.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\player\player.cppm">
+    <ClCompile Include="game\module\host\client\player.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\texture\asset_loader.cppm">
+    <ClCompile Include="game\module\host\client\texture\asset_loader.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\texture\atlas_texture.cppm">
+    <ClCompile Include="game\module\host\client\texture\atlas_texture.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\logger.cppm">
+    <ClCompile Include="game\module\util\logging.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\player\skin_manager.cppm">
+    <ClCompile Include="game\module\host\client\skin_management.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\player\skin_manager.cpp">
+    <ClCompile Include="game\source\host\client\skin_managment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="misc\number.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\thread.cppm">
+    <ClCompile Include="game\module\util\threading.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\core.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\world\biome.cppm">
+    <ClCompile Include="game\module\world\generation\biome.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\world\chunk.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\world\terrain.cppm">
+    <ClCompile Include="game\module\world\generation\terrain.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\environment.cppm">
+    <ClCompile Include="game\module\world\environment.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\command.cppm">
@@ -80,67 +80,67 @@
     <ClCompile Include="game\source\command.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\server.cppm">
+    <ClCompile Include="game\module\host\server.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\server.cpp">
+    <ClCompile Include="game\source\host\server.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\network.cppm">
+    <ClCompile Include="game\module\util\networking.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\world\cave.cppm">
+    <ClCompile Include="game\module\world\generation\cave.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\player\player_data.cppm">
+    <ClCompile Include="game\module\world\player_data.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\block\block.cpp">
+    <ClCompile Include="game\source\world\block\block.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\texture\asset_loader.cpp">
+    <ClCompile Include="game\source\host\client\texture\asset_loader.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\texture\atlas_texture.cpp">
+    <ClCompile Include="game\source\host\client\texture\atlas_texture.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\world\biome.cpp">
+    <ClCompile Include="game\source\world\generation\biome.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\world\cave.cpp">
+    <ClCompile Include="game\source\world\generation\cave.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\source\world\chunk.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\world\terrain.cpp">
+    <ClCompile Include="game\source\world\generation\terrain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\environment.cpp">
+    <ClCompile Include="game\source\world\environment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\block\redstone.cppm">
+    <ClCompile Include="game\module\world\block\redstone.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\block\restone.cpp">
+    <ClCompile Include="game\source\world\block\restone.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\network.cpp">
+    <ClCompile Include="game\source\util\networking.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\thread.cpp">
+    <ClCompile Include="game\source\util\threading.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\logger.cpp">
+    <ClCompile Include="game\source\util\logging.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\bridge.cpp">
+    <ClCompile Include="game\source\main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\block\block_data.cppm">
+    <ClCompile Include="game\module\world\block\block_data.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\block\block_data.cpp">
+    <ClCompile Include="game\source\world\block\block_data.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\world\world.cppm">
@@ -162,6 +162,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="misc\jthread.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\module\util\serializing.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\source\util\serializing.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

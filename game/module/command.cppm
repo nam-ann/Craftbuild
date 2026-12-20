@@ -1,13 +1,7 @@
 export module game.command;
 
 import std;
-
-import misc.pos;
-import misc.string;
 import misc.number;
-import game.block;
-import game.logger;
-import game.player;
 
 export namespace craftbuild {
     class CommandInterpreter final {

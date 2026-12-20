@@ -11,7 +11,10 @@ ENABLE_WARNING
 
 module game.world.chunk;
 
-namespace std { namespace views = ranges::views; }
+import misc.raii;
+import misc.string;
+import game.util.logging;
+import game.world.generation.cave;
 
 namespace craftbuild {
     constexpr FaceMask::FaceMask() = default;

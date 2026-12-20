@@ -157,73 +157,75 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="game\module\block\block_data.cppm" />
-    <ClCompile Include="game\module\block\redstone.cppm" />
+    <ClCompile Include="game\module\world\block\block_data.cppm" />
+    <ClCompile Include="game\module\world\block\redstone.cppm" />
+    <ClCompile Include="game\module\util\serializing.cppm" />
     <ClCompile Include="game\module\world\world.cppm" />
-    <ClCompile Include="game\source\block\block_data.cpp" />
-    <ClCompile Include="game\source\block\restone.cpp" />
-    <ClCompile Include="game\source\bridge.cpp" />
+    <ClCompile Include="game\source\world\block\block_data.cpp" />
+    <ClCompile Include="game\source\world\block\restone.cpp" />
+    <ClCompile Include="game\source\main.cpp" />
     <ClCompile Include="game\source\command.cpp" />
     <ClCompile Include="game\module\command.cppm" />
     <ClCompile Include="game\module\core.cppm" />
-    <ClCompile Include="game\module\network.cppm" />
-    <ClCompile Include="game\module\player\player_data.cppm" />
-    <ClCompile Include="game\source\environment.cpp" />
-    <ClCompile Include="game\source\logger.cpp" />
-    <ClCompile Include="game\source\network.cpp" />
-    <ClCompile Include="game\source\player\skin_manager.cpp" />
-    <ClCompile Include="game\source\server.cpp" />
-    <ClCompile Include="game\module\server.cppm" />
-    <ClCompile Include="game\module\world\cave.cppm" />
-    <ClCompile Include="game\source\thread.cpp" />
+    <ClCompile Include="game\module\util\networking.cppm" />
+    <ClCompile Include="game\module\world\player_data.cppm" />
+    <ClCompile Include="game\source\world\environment.cpp" />
+    <ClCompile Include="game\source\util\logging.cpp" />
+    <ClCompile Include="game\source\util\networking.cpp" />
+    <ClCompile Include="game\source\host\client\skin_managment.cpp" />
+    <ClCompile Include="game\source\host\server.cpp" />
+    <ClCompile Include="game\module\host\server.cppm" />
+    <ClCompile Include="game\module\world\generation\cave.cppm" />
+    <ClCompile Include="game\source\util\threading.cpp" />
+    <ClCompile Include="game\source\util\serializing.cpp" />
     <ClCompile Include="game\source\world\world.cpp" />
-    <ClCompile Include="game\module\environment.cppm" />
-    <ClCompile Include="game\module\texture\atlas_texture.cppm">
+    <ClCompile Include="game\module\world\environment.cppm" />
+    <ClCompile Include="game\module\host\client\texture\atlas_texture.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\texture\asset_loader.cppm">
+    <ClCompile Include="game\module\host\client\texture\asset_loader.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\block\block.cppm">
+    <ClCompile Include="game\module\world\block\block.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\block\normal_blocks.cppm">
+    <ClCompile Include="game\module\world\block\normal_blocks.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\logger.cppm">
+    <ClCompile Include="game\module\util\logging.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\player\player.cppm">
+    <ClCompile Include="game\module\host\client\player.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\player\skin_manager.cppm">
+    <ClCompile Include="game\module\host\client\skin_management.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\main.cppm">
+    <ClCompile Include="game\module\host\client\client.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\thread.cppm" />
-    <ClCompile Include="game\module\world\biome.cppm" />
+    <ClCompile Include="game\module\util\threading.cppm" />
+    <ClCompile Include="game\module\world\generation\biome.cppm" />
     <ClCompile Include="game\module\world\chunk.cppm" />
-    <ClCompile Include="game\module\world\terrain.cppm" />
+    <ClCompile Include="game\module\world\generation\terrain.cppm" />
     <ClCompile Include="misc\jthread.cppm" />
     <ClCompile Include="misc\multi_array.cppm" />
     <ClCompile Include="misc\pos.cppm" />
     <ClCompile Include="misc\raii.cppm" />
     <ClCompile Include="misc\number.cppm" />
-    <ClCompile Include="game\source\block\block.cpp" />
-    <ClCompile Include="game\source\texture\asset_loader.cpp" />
-    <ClCompile Include="game\source\texture\atlas_texture.cpp" />
-    <ClCompile Include="game\source\world\biome.cpp" />
-    <ClCompile Include="game\source\world\cave.cpp" />
+    <ClCompile Include="game\source\world\block\block.cpp" />
+    <ClCompile Include="game\source\host\client\texture\asset_loader.cpp" />
+    <ClCompile Include="game\source\host\client\texture\atlas_texture.cpp" />
+    <ClCompile Include="game\source\world\generation\biome.cpp" />
+    <ClCompile Include="game\source\world\generation\cave.cpp" />
     <ClCompile Include="game\source\world\chunk.cpp" />
-    <ClCompile Include="game\source\world\terrain.cpp" />
+    <ClCompile Include="game\source\world\generation\terrain.cpp" />
     <ClCompile Include="misc\string.cppm" />
     <ClInclude Include="defs.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="game\source\player\player.cpp" />
-    <ClCompile Include="game\source\main.cpp" />
+    <ClCompile Include="game\source\host\client\player.cpp" />
+    <ClCompile Include="game\source\host\client\client.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

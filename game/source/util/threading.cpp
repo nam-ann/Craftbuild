@@ -1,0 +1,43 @@
+module game.util.threading;
+
+import misc.string;
+
+namespace craftbuild {
+    namespace thread_registry {
+        auto register_thread(std::string_view thread_name) -> void {
+            auto const lock = std::lock_guard(threads_mutex);
+            threads[std::this_thread::get_id()] = thread_name;
+        }
+
+        auto get_name(jthread::id const& thread_id) -> std::string {
+            auto const lock = std::lock_guard(threads_mutex);
+            auto it = threads.find(thread_id);
+            if (it == threads.end()) return "Client";
+            return it->second;
+        }
+    }
+
+    ThreadPool::ThreadPool(usize n) {
+        workers.reserve(n);
+
+        for (usize i : std::views::iota(0uz, n)) {
+            workers.emplace_back([this, i, st = src.get_token()] {
+                while (true) {
+                    std::function<void(usize)> task;
+                    {
+                        auto lock = std::unique_lock(mutex);
+                        cv.wait(lock, [this, st] { return st.stop_requested() or not tasks.empty(); });
+
+                        if (st.stop_requested() and tasks.empty()) return;
+
+                        task.swap(tasks.front());
+                        tasks.pop();
+                    }
+                    task(i);
+                }
+            });
+        }
+    }
+
+    ThreadPool::~ThreadPool() { src.request_stop(); cv.notify_all(); }
+}

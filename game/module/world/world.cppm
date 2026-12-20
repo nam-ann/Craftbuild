@@ -18,12 +18,10 @@ import misc.string;
 import misc.number;
 import misc.jthread;
 import game.core;
-import game.block;
-import game.logger;
-import game.thread;
-import game.command;
+import game.util.threading;
 import game.world.chunk;
-import game.player.player_data;
+import game.world.player_data;
+import game.command;
 
 using namespace godot;
 
@@ -90,7 +88,7 @@ export namespace craftbuild {
         auto save_region(std::string_view path, i32 rx, i32 ry) -> void;
         auto load_region(std::string_view path, i32 rx, i32 ry) -> bool;
 
-        friend class Main;
+        friend class Client;
         friend class Server;
         friend class CommandInterpreter;
     };

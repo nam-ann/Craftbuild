@@ -12,9 +12,11 @@ ENABLE_WARNING
 
 module game.world;
 
-using namespace std::literals;
+import game.util.logging;
+import game.util.serializing;
+import game.world.block;
 
-namespace std { namespace views = ranges::views; }
+using namespace std::literals;
 
 namespace craftbuild {
     World::World() : interpreter(this) {
@@ -226,76 +228,17 @@ namespace craftbuild {
     }
 
     auto World::serialize_chunk(i32 cx, i32 cy) -> std::string {
-        auto os = std::ostringstream(std::ios::binary | std::ios::out);
-
         // Get & serialize chunk data
         auto chunk_ptr = get_chunk(cx, cy);
         if (not chunk_ptr) return "";
         auto& chunk = *chunk_ptr;
 
-        {
-            auto const data_lock = std::shared_lock(chunk.data_mutex);
+        auto oss = std::ostringstream(std::ios::binary | std::ios::out);
 
-            os.write(reinterpret_cast<char const*>(&chunk.blocks), sizeof chunk.blocks);
-
-            os.write(reinterpret_cast<char const*>(&chunk.block_ids_size), sizeof chunk.block_ids_size);
-            os.write(reinterpret_cast<char const*>(&chunk.block_ids), sizeof chunk.block_ids);
-
-            auto id2block_size = u8(chunk.id2block.size());
-            os.write(reinterpret_cast<char const*>(&id2block_size), sizeof id2block_size);
-            for (auto const& [global_id, local_id] : chunk.id2block) {
-                os.write(reinterpret_cast<char const*>(&global_id), sizeof global_id);
-                os.write(reinterpret_cast<char const*>(&local_id), sizeof local_id);
-            }
-
-            auto meta_size = u64(chunk.meta_ids.size());
-            os.write(reinterpret_cast<char const*>(&meta_size), sizeof meta_size);
-            for (auto const& [pos, meta_storages] : chunk.meta_ids) {
-                os.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                os.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                os.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                auto meta_storages_size = u64(meta_storages.size());
-                os.write(reinterpret_cast<char const*>(&meta_storages_size), sizeof meta_storages_size);
-                for (auto const& [key, value] : meta_storages) {
-                    os.write(reinterpret_cast<char const*>(&key), sizeof key);
-
-                    auto const data_size = u64(value.size());
-                    os.write(reinterpret_cast<char const*>(&data_size), sizeof data_size);
-                    os.write(reinterpret_cast<char const*>(value.data()), data_size);
-                }
-            }
-
-            auto tag_size = u64(chunk.tag_ids.size());
-            os.write(reinterpret_cast<char const*>(&tag_size), sizeof tag_size);
-            for (auto const& [pos, tag_storages] : chunk.tag_ids) {
-                os.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                os.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                os.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                auto tag_storages_size = u64(tag_storages.size());
-                os.write(reinterpret_cast<char const*>(&tag_storages_size), sizeof tag_storages_size);
-                for (auto key : tag_storages) {
-                    os.write(reinterpret_cast<char const*>(&key), sizeof key);
-                }
-            }
-
-            auto extended_block_size = u64(chunk.extended_block_id.size());
-            os.write(reinterpret_cast<char const*>(&extended_block_size), sizeof extended_block_size);
-
-            for (auto const& [pos, block_id] : chunk.extended_block_id) {
-                os.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                os.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                os.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                os.write(reinterpret_cast<char const*>(&block_id), sizeof block_id);
-            }
-
-            os.write(reinterpret_cast<char const*>(&chunk.chunk_version), sizeof chunk.chunk_version);
-        }
+        serializing::serialize_chunk(oss, chunk_ptr);
 
         // Zip
-        auto raw_data = os.str();
+        auto raw_data = oss.str();
         auto uncompressed_size = u32(raw_data.size());
 
         auto pba = PackedByteArray();
@@ -577,69 +520,7 @@ namespace craftbuild {
         for (auto x : std::views::iota(cx, cx + 16)) {
             for (auto z : std::views::iota(cy, cy + 16)) {
                 auto chunk_ptr = get_chunk(x, z);
-
-                auto const chunk_exists = chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire);
-                ofs.write(reinterpret_cast<char const*>(&chunk_exists), sizeof chunk_exists);
-
-                if (not chunk_exists) continue;
-
-                auto& chunk = *chunk_ptr;
-                auto const data_lock = std::shared_lock(chunk.data_mutex);
-
-                ofs.write(reinterpret_cast<char const*>(&chunk.blocks), sizeof chunk.blocks);
-
-                ofs.write(reinterpret_cast<char const*>(&chunk.block_ids_size), sizeof chunk.block_ids_size);
-                ofs.write(reinterpret_cast<char const*>(&chunk.block_ids), sizeof chunk.block_ids);
-
-                auto const id2block_size = u8(chunk.id2block.size());
-                ofs.write(reinterpret_cast<char const*>(&id2block_size), sizeof(u8));
-                for (auto const& [global_id, local_id] : chunk.id2block) {
-                    ofs.write(reinterpret_cast<char const*>(&global_id), sizeof(u32));
-                    ofs.write(reinterpret_cast<char const*>(&local_id), sizeof(u8));
-                }
-
-                auto const meta_size = u64(chunk.meta_ids.size());
-                ofs.write(reinterpret_cast<char const*>(&meta_size), sizeof meta_size);
-                for (auto const& [pos, meta_storages] : chunk.meta_ids) {
-                    ofs.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                    ofs.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                    ofs.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                    auto const meta_storages_size = u64(meta_storages.size());
-                    ofs.write(reinterpret_cast<char const*>(&meta_storages_size), sizeof meta_storages_size);
-                    for (auto const& [key, value] : meta_storages) {
-                        ofs.write(reinterpret_cast<char const*>(&key), sizeof key);
-
-                        auto const data_size = u64(value.size());
-                        ofs.write(reinterpret_cast<char const*>(&data_size), sizeof data_size);
-                        ofs.write(reinterpret_cast<char const*>(value.data()), data_size);
-                    }
-                }
-
-                auto const tag_size = u64(chunk.tag_ids.size());
-                ofs.write(reinterpret_cast<char const*>(&tag_size), sizeof tag_size);
-                for (auto const& [pos, tag_storages] : chunk.tag_ids) {
-                    ofs.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                    ofs.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                    ofs.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                    auto const tag_storages_size = u64(tag_storages.size());
-                    ofs.write(reinterpret_cast<char const*>(&tag_storages_size), sizeof tag_storages_size);
-                    for (auto key : tag_storages) {
-                        ofs.write(reinterpret_cast<char const*>(&key), sizeof key);
-                    }
-                }
-
-                auto extended_block_size = u64(chunk.extended_block_id.size());
-                ofs.write(reinterpret_cast<char const*>(&extended_block_size), sizeof extended_block_size);
-
-                for (auto const& [pos, block_id] : chunk.extended_block_id) {
-                    ofs.write(reinterpret_cast<char const*>(&pos.x), sizeof pos.x);
-                    ofs.write(reinterpret_cast<char const*>(&pos.y), sizeof pos.y);
-                    ofs.write(reinterpret_cast<char const*>(&pos.z), sizeof pos.z);
-
-                    ofs.write(reinterpret_cast<char const*>(&block_id), sizeof block_id);
-                }
+                serializing::serialize_chunk(ofs, chunk_ptr);
             }
         }
     }
@@ -655,92 +536,8 @@ namespace craftbuild {
 
         for (auto cx : std::views::iota(w_rx, w_rx + 16)) {
             for (auto cy : std::views::iota(w_rz, w_rz + 16)) {
-                bool chunk_exists = true;
-                ifs.read(reinterpret_cast<char*>(&chunk_exists), sizeof chunk_exists);
-
-                if (not chunk_exists) continue;
-
                 auto& chunk = *get_or_create_chunk(cx, cy);
-                auto const data_lock = std::unique_lock(chunk.data_mutex);
-
-                chunk.clear();
-
-                ifs.read(reinterpret_cast<char*>(&chunk.blocks), sizeof chunk.blocks);
-
-                ifs.read(reinterpret_cast<char*>(&chunk.block_ids_size), sizeof chunk.block_ids_size);
-                ifs.read(reinterpret_cast<char*>(&chunk.block_ids), sizeof chunk.block_ids);
-
-                auto id2block_size = 0ub;
-                ifs.read(reinterpret_cast<char*>(&id2block_size), sizeof id2block_size);
-                for (auto j : std::views::iota(0ub, id2block_size)) {
-                    auto global_id = 0u;
-                    ifs.read(reinterpret_cast<char*>(&global_id), sizeof global_id);
-                    ifs.read(reinterpret_cast<char*>(&chunk.id2block[global_id]), sizeof chunk.id2block[global_id]);
-                }
-
-                auto meta_size = 0uqw;
-                ifs.read(reinterpret_cast<char*>(&meta_size), sizeof meta_size);
-                for (auto j : std::views::iota(0uqw, meta_size)) {
-                    auto pos = Pos3D<u8>();
-
-                    ifs.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
-                    ifs.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
-                    ifs.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
-
-                    auto& meta_storages = chunk.meta_ids[pos];
-
-                    auto meta_storages_size = 0uqw;
-                    ifs.read(reinterpret_cast<char*>(&meta_storages_size), sizeof meta_storages_size);
-                    for (auto k : std::views::iota(0uqw, meta_storages_size)) {
-                        auto key = 0u;
-                        ifs.read(reinterpret_cast<char*>(&key), sizeof key);
-
-                        auto& value = meta_storages[key];
-
-                        auto data_size = 0uqw;
-                        ifs.read(reinterpret_cast<char*>(&data_size), sizeof data_size);
-                        value.resize(data_size);
-                        ifs.read(reinterpret_cast<char*>(value.data()), data_size);
-                    }
-                }
-
-                auto tag_size = 0uqw;
-                ifs.read(reinterpret_cast<char*>(&tag_size), sizeof tag_size);
-                for (auto j : std::views::iota(0uqw, tag_size)) {
-                    auto pos = Pos3D<u8>();
-
-                    ifs.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
-                    ifs.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
-                    ifs.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
-
-                    auto& tag_storages = chunk.tag_ids[pos];
-
-                    auto tag_storages_size = 0uqw;
-                    ifs.read(reinterpret_cast<char*>(&tag_storages_size), sizeof tag_storages_size);
-                    for (auto k : std::views::iota(0uqw, tag_storages_size)) {
-                        auto key = 0u;
-
-                        ifs.read(reinterpret_cast<char*>(&key), sizeof key);
-                        tag_storages.insert(key);
-                    }
-                }
-
-                auto extended_block_size = 0uqw;
-                ifs.read(reinterpret_cast<char*>(&extended_block_size), sizeof extended_block_size);
-
-                for (auto j : std::views::iota(0uqw, extended_block_size)) {
-                    auto pos = Pos3D<u8>();
-
-                    ifs.read(reinterpret_cast<char*>(&pos.x), sizeof pos.x);
-                    ifs.read(reinterpret_cast<char*>(&pos.y), sizeof pos.y);
-                    ifs.read(reinterpret_cast<char*>(&pos.z), sizeof pos.z);
-
-                    ifs.read(reinterpret_cast<char*>(&chunk.extended_block_id[pos]), sizeof chunk.extended_block_id[pos]);
-                }
-
-                chunk.chunk_version = 1;
-                chunk.generated.store(true, std::memory_order::release);
-                chunk.dirty.store(true, std::memory_order::release);
+                serializing::deserialize_chunk(ifs, chunk);
             }
         }
 
