@@ -25,7 +25,7 @@ using namespace godot;
 export namespace craftbuild {
     struct Client final {
         ReceiveQueue receive_queue;
-        SendDeque send_queue;
+        SendDeque send_deque;
         std::string name;
         std::string ip_addr;
     };

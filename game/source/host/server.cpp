@@ -135,18 +135,18 @@ namespace craftbuild {
                     client.name = name;
 
                     const auto player_pos = server.players[client.name].pos;
-                    client.send_queue.store({ "Connected", { std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z), std::string(VERSION) } });
+                    client.send_deque.store({ "Connected", { std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z), std::string(VERSION) } });
                 }
                 else if (message.content == "Chat") {
                     auto const response = server.chat(message.arguments[0]);
-                    client.send_queue.store({ "Chat response", { response } });
+                    client.send_deque.store({ "Chat response", { response } });
                 }
                 else if (message.content == "Get chunk version") {
                     auto const cx = std::stoi(message.arguments[0]);
                     auto const cy = std::stoi(message.arguments[1]);
 
-                    if (auto chunk_ptr = server.get_chunk(cx, cy)) client.send_queue.store({ "Chunk version", { std::to_string(chunk_ptr->chunk_version), message.arguments[0], message.arguments[1]} });
-                    else client.send_queue.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
+                    if (auto chunk_ptr = server.get_chunk(cx, cy)) client.send_deque.store({ "Chunk version", { std::to_string(chunk_ptr->chunk_version), message.arguments[0], message.arguments[1]} });
+                    else client.send_deque.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
                 }
                 else if (message.content == "Get chunk data") {
                     auto const cx = std::stoi(message.arguments[0]);
@@ -155,17 +155,17 @@ namespace craftbuild {
                     auto chunk_ptr = server.get_chunk(cx, cy);
                     if (chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire)) {
                         auto const world_data = server.serialize_chunk(cx, cy);
-                        client.send_queue.store({ "Chunk data", { world_data, message.arguments[0], message.arguments[1] } });
+                        client.send_deque.store({ "Chunk data", { world_data, message.arguments[0], message.arguments[1] } });
                     }
-                    else client.send_queue.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
+                    else client.send_deque.store({ "Chunk not ready", { message.arguments[0], message.arguments[1] } });
                 }
                 else if (message.content == "Set block") {
                     server.set_global_block_id(std::stoi(message.arguments[0]), std::stoi(message.arguments[1]), std::stoi(message.arguments[2]), std::stoi(message.arguments[3]));
-                    client.send_queue.store({ "Block set" });
+                    client.send_deque.store({ "Block set" });
                 }
                 else if (message.content == "Get players data") {
                     auto const players_data = server.serialize_players();
-                    client.send_queue.store({ "Players data", { players_data } });
+                    client.send_deque.store({ "Players data", { players_data } });
                 }
                 else if (message.content == "Update player pos") {
                     auto const pos = Pos3D{
@@ -175,16 +175,16 @@ namespace craftbuild {
                     };
 
                     server.update(message.arguments[0], pos);
-                    client.send_queue.store({ "Updated" });
+                    client.send_deque.store({ "Updated" });
                 }
-                else client.send_queue.store({ "Invalid message content", { message.content } });
+                else client.send_deque.store({ "Invalid message content", { message.content } });
             }
             catch (std::exception const& e) {
                 log<LogType::ERROR>("Error processing message: {} - {}"f(message.content, e.what()));
-                client.send_queue.store({ "Error", { e.what() } });
+                client.send_deque.store({ "Error", { e.what() } });
             }
 
-            client.send_queue.send(**client_peer);
+            client.send_deque.send(**client_peer);
         }
 
         for (auto const& client : disconnected_clients) {

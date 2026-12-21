@@ -49,7 +49,7 @@ auto uninitialize_server(ModuleInitializationLevel p_level) -> void {
 
 extern "C" {
     auto GDE_EXPORT craftbuild_init(GDExtensionInterfaceGetProcAddress p_get_proc_address, const GDExtensionClassLibraryPtr p_library, GDExtensionInitialization* r_initialization) -> GDExtensionBool {
-        thread_registry::register_thread("Client");
+        thread_registry::register_thread("Main");
 
         auto init_obj = GDExtensionBinding::InitObject(p_get_proc_address, p_library, r_initialization);
 
@@ -60,7 +60,7 @@ extern "C" {
         return init_obj.init();
     }
     auto GDE_EXPORT craftbuild_server(GDExtensionInterfaceGetProcAddress p_get_proc_address, const GDExtensionClassLibraryPtr p_library, GDExtensionInitialization* r_initialization) -> GDExtensionBool {
-        thread_registry::register_thread("Client");
+        thread_registry::register_thread("Main");
 
         auto init_obj = GDExtensionBinding::InitObject(p_get_proc_address, p_library, r_initialization);
 

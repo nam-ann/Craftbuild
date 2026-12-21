@@ -2,6 +2,8 @@ module game.util.threading;
 
 import misc.string;
 
+using namespace std::literals;
+
 namespace craftbuild {
     namespace thread_registry {
         auto register_thread(std::string_view thread_name) -> void {
@@ -9,10 +11,10 @@ namespace craftbuild {
             threads[std::this_thread::get_id()] = thread_name;
         }
 
-        auto get_name(jthread::id const& thread_id) -> std::string {
+        auto get_name(jthread::id const& thread_id) -> std::string_view {
             auto const lock = std::lock_guard(threads_mutex);
             auto it = threads.find(thread_id);
-            if (it == threads.end()) return "Client";
+            if (it == threads.end()) return "Main"sv;
             return it->second;
         }
     }

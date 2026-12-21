@@ -12,10 +12,12 @@ module game.world.block;
 
 import game.util.logging;
 
+using namespace std::literals;
+
 namespace craftbuild {
     Block::~Block() = default;
     auto Block::init_tags() -> std::unordered_set<u32> { return {}; }
-    auto Block::init_metadatas() -> std::unordered_map<u32, std::string> { return {}; }
+    auto Block::init_metadatas() -> std::unordered_map<u32, std::string_view> { return {}; }
 
     auto Block1F::get_texture_layer(Face face) const -> i32 {
         return base_texture_layer;
@@ -45,22 +47,20 @@ namespace craftbuild {
 
     BlockEntry::BlockEntry(std::unique_ptr<Block> b, std::string_view n, Ref<Texture2D> const& t, Ref<Mesh> const& m) : block(std::move(b)), name(n), texture(t), mesh(m) {}
 
-    namespace block_registry {
-        auto get_block(u32 block_id) -> Block& {
-            if (registry.size() <= block_id) return *registry[get_id("Air")].block;
-            return *registry[block_id].block;
-        }
-
-        auto get_name(u32 block_id) -> std::string& {
-            if (registry.size() <= block_id) return registry[0].name;
-            return registry[block_id].name;
-        }
-
-        auto get_id(std::string_view block_name) -> u32 {
-            if (not name2id.contains(block_name)) return 0;
-            return name2id[std::string(block_name)];
-        }
-
-        auto has_block(std::string_view block_name) -> bool { return name2id.contains(block_name); }
+    auto block_registry::get_block(u32 block_id) -> Block& {
+        if (registry.size() <= block_id) return *registry[0].block;
+        return *registry[block_id].block;
     }
+
+    auto block_registry::get_name(u32 block_id) -> std::string_view {
+        if (registry.size() <= block_id) return "Air"sv;
+        return registry[block_id].name;
+    }
+
+    auto block_registry::get_id(std::string_view block_name) -> u32 {
+        if (not name2id.contains(block_name)) return 0;
+        return name2id[std::string(block_name)];
+    }
+
+    auto block_registry::has_block(std::string_view block_name) -> bool { return name2id.contains(block_name); }
 }

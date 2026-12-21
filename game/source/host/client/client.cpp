@@ -6,7 +6,6 @@ DISABLE_WARNING
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
-#include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/input_event.hpp>
@@ -146,7 +145,7 @@ namespace craftbuild {
         if (not server_ptr) {
             if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
                 last_sent_pos = player_pos;
-                send_queue.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
+                send_deque.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
 
             static auto last_sent_get_player_request = std::chrono::steady_clock::now();
@@ -154,7 +153,7 @@ namespace craftbuild {
             
             if (elapsed >= 1s) {
                 last_sent_get_player_request = std::chrono::steady_clock::now();
-                send_queue.store({ "Get players data", { player_name } });
+                send_deque.store({ "Get players data", { player_name } });
             }
         }
         else {
@@ -316,11 +315,11 @@ namespace craftbuild {
                 break;
             }
 
-            send_queue.store({ "Connect", { player_name }});
+            send_deque.store({ "Connect", { player_name }});
             auto buffer = ""s;
 
             while (not stop_src.stop_requested()) {
-                send_queue.send(**client_peer);
+                send_deque.send(**client_peer);
                 std::ranges::fill(buffer, 0);
 
                 auto const recv_state = receive_queue.receive(**client_peer, buffer);
@@ -366,7 +365,7 @@ namespace craftbuild {
             start_scheduler_thread();
 
             while (not stop_src.stop_requested()) {
-                send_queue.send(**client_peer);
+                send_deque.send(**client_peer);
                 std::ranges::fill(buffer, 0);
 
                 auto const recv_state = receive_queue.receive(**client_peer, buffer);
@@ -391,7 +390,7 @@ namespace craftbuild {
                         auto const [cx, cy] = std::tuple(std::stoi(*cx_str), std::stoi(*cy_str));
 
                         if (auto chunk = get_chunk(cx, cy); not chunk or chunk->chunk_version != chunk_version) {
-                            send_queue.store({ "Get chunk data",{ *cx_str, *cy_str } });
+                            send_deque.prioritize({ "Get chunk data",{ *cx_str, *cy_str } });
                         }
                     }
                     else if (message.content == "Chunk data") {
@@ -401,8 +400,7 @@ namespace craftbuild {
                             continue;
                         }
 
-                        auto const& base64_payload = message.arguments[0];
-                        auto const payload = Marshalls::get_singleton()->base64_to_raw(to_gstring(base64_payload));
+                        auto const& payload = message.arguments[0];
 
                         if (payload.size() < sizeof(u32)) {
                             log<LogType::ERROR>("Received chunk data is too small({})) to contain uncompressed size. Packet might be corrupted"f(payload.size()));
@@ -410,12 +408,12 @@ namespace craftbuild {
                         }
 
                         auto uncompressed_size = 0u;
-                        memcpy(&uncompressed_size, payload.ptr(), sizeof(u32));
+                        std::memcpy(&uncompressed_size, payload.data(), sizeof(u32));
 
                         auto const compressed_size = u64(payload.size() - sizeof(u32));
                         auto compressed_pba = PackedByteArray();
                         compressed_pba.resize(compressed_size);
-                        memcpy(compressed_pba.ptrw(), payload.ptr() + sizeof(u32), compressed_size);
+                        std::memcpy(compressed_pba.ptrw(), payload.data() + sizeof(u32), compressed_size);
 
                         auto const decompressed_pba = compressed_pba.decompress(uncompressed_size, FileAccess::COMPRESSION_ZSTD);
 
@@ -534,7 +532,7 @@ namespace craftbuild {
             get_chunk_server_or_not = +[](Client& self, Pos2D<i32> const& chunk_pos) {
                 auto const lock = std::lock_guard(self.requested_chunks_mutex);
                 if (not self.requested_chunks.contains({ chunk_pos.x, chunk_pos.y })) {
-                    self.send_queue.store({ "Get chunk version", { std::to_string(chunk_pos.x), std::to_string(chunk_pos.y) } });
+                    self.send_deque.store({ "Get chunk version", { std::to_string(chunk_pos.x), std::to_string(chunk_pos.y) } });
                     self.requested_chunks.insert({ chunk_pos.x, chunk_pos.y });
                 }
                 return self.get_chunk(chunk_pos.x, chunk_pos.y);
@@ -903,13 +901,13 @@ namespace craftbuild {
             if (it != chunks.end()) return std::get<0>(it->second);
         }
 
-        auto const lock = std::unique_lock(chunks_mutex);
-
         auto chunk_ptr = std::make_shared<Chunk>();
         chunk_ptr->chunk_pos = chunk_pos;
 
+        auto const lock = std::unique_lock(chunks_mutex);
+
         auto& chunk = std::get<0>(chunks[chunk_pos]);
-        chunk.swap(chunk);
+        chunk.swap(chunk_ptr);
 
         return chunk;
     }
@@ -946,7 +944,7 @@ namespace craftbuild {
 
     auto Client::set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void {
         if (wy < 0 or wy >= Chunk::HEIGHT) return;
-        if (not server_ptr) send_queue.store({ "Set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
+        if (not server_ptr) send_deque.store({ "Set block", { std::to_string(block_id), std::to_string(wx), std::to_string(wy), std::to_string(wz) } });
         
         auto const cx = i32(std::floor(f32(wx) / Chunk::WIDTH));
         auto const cy = i32(std::floor(f32(wz) / Chunk::WIDTH));
@@ -1029,7 +1027,7 @@ namespace craftbuild {
     }
 
     auto Client::chat(String const msg) -> void {
-        if (not server_ptr) send_queue.store({ "Chat", { std::string(msg.utf8()) } });
+        if (not server_ptr) send_deque.store({ "Chat", { std::string(msg.utf8()) } });
         else {
             auto const output = server_ptr->chat(std::string(msg.utf8()));
 			emit_signal("chat_output", to_gstring(output));

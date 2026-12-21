@@ -3,7 +3,6 @@ module;
 #include <defs.hpp>
 
 DISABLE_WARNING
-#include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/fast_noise_lite.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
@@ -249,13 +248,13 @@ namespace craftbuild {
 
         auto compressed_pba = pba.compress(FileAccess::COMPRESSION_ZSTD);
 
-        auto final_payload = PackedByteArray();
+        auto final_payload = ""s;
         final_payload.resize(sizeof uncompressed_size + compressed_pba.size());
 
-        std::memcpy(final_payload.ptrw(), &uncompressed_size, sizeof uncompressed_size);
-        std::memcpy(final_payload.ptrw() + sizeof uncompressed_size, compressed_pba.ptr(), compressed_pba.size());
+        std::memcpy(final_payload.data(), &uncompressed_size, sizeof uncompressed_size);
+        std::memcpy(final_payload.data() + sizeof uncompressed_size, compressed_pba.ptr(), compressed_pba.size());
 
-        return std::string(Marshalls::get_singleton()->raw_to_base64(final_payload).utf8());
+        return final_payload;
     }
 
     auto World::get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk> {

@@ -24,7 +24,7 @@ export namespace craftbuild {
 
 		auto register_biome(std::string_view name, Biome const& biome) -> void;
 		auto get_biome(u64 biome_id) -> Biome&;
-		auto get_name(u64 biome_id) -> std::string&;
+		auto get_name(u64 biome_id) -> std::string_view;
 		auto get_id(std::string_view biome_name) -> u64;
 	};
 }

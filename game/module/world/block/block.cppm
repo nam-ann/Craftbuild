@@ -38,7 +38,7 @@ export namespace craftbuild {
         virtual ~Block();
         virtual auto get_texture_layer(Face face) const -> i32 = 0;
         virtual auto init_tags() -> std::unordered_set<u32>;
-        virtual auto init_metadatas() -> std::unordered_map<u32, std::string>;
+        virtual auto init_metadatas() -> std::unordered_map<u32, std::string_view>;
 
         friend auto atlas_texture::build_texture_array() -> void;
     };
@@ -93,7 +93,7 @@ export namespace craftbuild {
         }
 
         auto get_block(u32 block_id) -> Block&;
-        auto get_name(u32 block_id) -> std::string&;
+        auto get_name(u32 block_id) -> std::string_view;
         auto get_id(std::string_view block_name) -> u32;
         auto has_block(std::string_view block_name) -> bool;
     }

@@ -68,7 +68,7 @@ export namespace craftbuild {
 
         bool full_screen = false;
 
-        SendDeque send_queue;
+        SendDeque send_deque;
         ReceiveQueue receive_queue;
 		std::unique_ptr<World> server_ptr;
 

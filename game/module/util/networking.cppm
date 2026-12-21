@@ -25,6 +25,7 @@ export namespace craftbuild {
         std::deque<Message> msg;
         mutable std::mutex msg_mutex;
 
+        auto prioritize(Message const& message) -> void;
         auto store(Message const& message) -> void;
         auto send(StreamPeerTCP& peer) -> void;
     };
@@ -39,6 +40,6 @@ export namespace craftbuild {
         std::string buffer;
 
         auto receive(StreamPeerTCP& peer, std::string& out_data) -> ReceiveState;
-        static auto parse(std::string const& buffer) -> Message;
+        static auto parse(std::string_view data) -> Message;
     };
 }

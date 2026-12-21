@@ -11,7 +11,7 @@ export namespace craftbuild {
 		inline std::mutex threads_mutex;
 
         auto register_thread(std::string_view thread_name) -> void;
-        auto get_name(jthread::id const& thread_id) -> std::string;
+        auto get_name(jthread::id const& thread_id) -> std::string_view;
 	};
 
     template <typename T>

@@ -25,7 +25,7 @@ export namespace craftbuild {
 
         auto register_cave(std::string_view name, Cave cave) -> void;
         auto get_cave(u64 cave_id) -> Cave&;
-        auto get_name(u64 cave_id) -> std::string&;
+        auto get_name(u64 cave_id) -> std::string_view;
         auto get_id(std::string_view cave_name) -> u64;
     };
 }
