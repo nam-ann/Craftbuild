@@ -44,7 +44,7 @@ namespace craftbuild {
     World::~World() {
         stop_src.request_stop();
         loop_cv.notify_all();
-        unload_world("user://game/saves/{}"f(world_name));
+        save_world("user://game/saves/{}"f(world_name));
     }
 
     auto World::disconnect(std::string_view player_name) -> void {
@@ -264,7 +264,7 @@ namespace craftbuild {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
         auto const std_path = std::string(real_path.utf8());
 
-        auto const chunk_pos = Pos2D<i32>(cx, cy);
+        auto const chunk_pos = Pos2D(cx, cy);
 
         if (std::filesystem::exists(std_path)) {
             load_region(path, rx, ry);
@@ -344,23 +344,29 @@ namespace craftbuild {
             }
         }
 
-        auto regions_to_save = std::unordered_set<Pos2D<i32>>();
+        auto regions_to_save = std::unordered_map<Pos2D<i32>, std::shared_ptr<Chunk>>();
 
         {
             auto const lock = std::unique_lock(chunks_mutex);
+            auto it = chunks.begin();
 
-            for (auto [chunk_pos, _] : chunks) {
-                if (still_viewing_chunks.find(chunk_pos) == still_viewing_chunks.end()) {
+            while (it != chunks.end()) {
+                auto&& [chunk_pos, chunk_ptr] = *it;
+
+                if (not still_viewing_chunks.contains(chunk_pos)) {
                     auto const rx = (chunk_pos.x >= 0 ? chunk_pos.x : chunk_pos.x - 15) / 16;
                     auto const ry = (chunk_pos.y >= 0 ? chunk_pos.y : chunk_pos.y - 15) / 16;
 
-                    regions_to_save.insert({ rx, ry });
+                    regions_to_save.emplace(Pos2D(rx, ry), std::move(chunk_ptr));
+                    chunks.erase(it);
                 }
+                else ++it;
             }
         }
 
-        for (auto const& [rx, ry] : regions_to_save) {
-            unload_region("user://game/saves/{}"f(world_name), rx, ry);
+        for (auto const& [chunk_pos, _] : regions_to_save) {
+            auto const& [rx, ry] = chunk_pos;
+            save_region("user://game/saves/{}"f(world_name), rx, ry);
         }
     }
 
@@ -382,7 +388,7 @@ namespace craftbuild {
         return interpreter.execute_command(std::string(msg).erase(0, 1));
     }
 
-    auto World::unload_world(std::string_view path) -> void {
+    auto World::save_world(std::string_view path) -> void {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/{}.cbworld"f(path, world_name)));
         auto const std_path = std::string(real_path.utf8());
 
@@ -432,7 +438,7 @@ namespace craftbuild {
             }
         }
 
-        for (auto const& [rx, ry] : regions_to_save) unload_region(path, rx, ry);
+        for (auto const& [rx, ry] : regions_to_save) save_region(path, rx, ry);
 
         log<LogType::INFO>("World saved!");
     }
@@ -486,7 +492,7 @@ namespace craftbuild {
         return true;
     }
 
-    auto World::unload_region(std::string_view path, i32 rx, i32 ry) -> void{
+    auto World::save_region(std::string_view path, i32 rx, i32 ry) -> void{
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
         auto const std_path = std::string(real_path.utf8());
 
@@ -501,25 +507,14 @@ namespace craftbuild {
         auto const cx = rx * 16;
         auto const cy = ry * 16;
 
-        auto batch = std::unordered_map<Pos2D<i32>, std::shared_ptr<Chunk>>();
-
         {
             auto const lock = std::unique_lock(chunks_mutex);
 
             for (auto x : std::views::iota(cx, cx + 16)) {
                 for (auto z : std::views::iota(cy, cy + 16)) {
-                    auto pos = Pos2D(x, z);
-
-                    if (auto it = chunks.find(pos); it != chunks.end()) {
-                        batch.emplace(pos, std::move(it->second));
-                        chunks.erase(it);
-                    }
+                    serializing::serialize_chunk(ofs, get_chunk(x, z), zip_world_save);
                 }
             }
-        }
-
-        for (auto const& [chunk_pos, chunk_ptr] : batch) {
-            serializing::serialize_chunk(ofs, chunk_ptr, zip_world_save);
         }
     }
 
