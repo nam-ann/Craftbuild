@@ -3,6 +3,7 @@ extends Node
 enum GameType { SINGLEPLAYER, MULTIPLAYER }
 var game_type: GameType
 
+var zip_world_save: bool
 var world_name: String
 var world_seed: int
 var server_socket: String

@@ -9,14 +9,19 @@ var pausing = true
 var chat_history = [""]
 var current_history = 0
 
+func _update_settings() -> void:
+	set_render_distance(Global.render_distance)
+	set_simulate_distance(Global.simulate_distance)
+	set_zip_world_save(Global.zip_world_save)
+
 func _ready() -> void:
 	chat_output.connect(_on_chat_output)
 	chat_box.visible = false
 	
+	_update_settings()
+	
 	if (Global.game_type == Global.GameType.SINGLEPLAYER):
 		set_seed_and_world_name(Global.world_seed, Global.world_name)
-		set_render_distance(Global.render_distance)
-		set_simulate_distance(Global.simulate_distance)
 		
 		init()
 		init_singleplayer()
@@ -82,5 +87,5 @@ func pause():
 func resume():
 	Global.ret_last_scene()
 	pausing = false
+	_update_settings()
 	resume_game()
-	set_render_distance(Global.render_distance)

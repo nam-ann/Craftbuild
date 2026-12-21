@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d3smrgb72m8sy"]
 
-[ext_resource type="Script" uid="uid://rfbej7xfj0am" path="res://assets/scripts/main/Main.gd" id="1_iywne"]
+[ext_resource type="Script" uid="uid://rfbej7xfj0am" path="res://assets/scripts/main/Client.gd" id="1_iywne"]
 [ext_resource type="Texture2D" uid="uid://cr636nlqo7j20" path="res://assets/textures/skin/creeper_boy.png" id="2_p57ef"]
 [ext_resource type="Texture2D" uid="uid://c1bmb8ftneuq8" path="res://assets/crosshair.png" id="6_p57ef"]
 [ext_resource type="Script" uid="uid://dd5j3xi5xp6gc" path="res://assets/scripts/main/FPSLabel.gd" id="7_u5sy4"]
