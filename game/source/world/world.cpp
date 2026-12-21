@@ -498,12 +498,25 @@ namespace craftbuild {
         auto const cx = rx * 16;
         auto const cy = ry * 16;
 
-        for (auto x : std::views::iota(cx, cx + 16)) {
-            for (auto z : std::views::iota(cy, cy + 16)) {
-                auto chunk_ptr = get_chunk(x, z);
-                serializing::serialize_chunk(ofs, chunk_ptr, zip_world_save);
-                chunks.erase(Pos2D(x, z));
+        auto batch = std::unordered_map<Pos2D<i32>, std::shared_ptr<Chunk>>();
+
+        {
+            auto const lock = std::unique_lock(chunks_mutex);
+
+            for (auto x : std::views::iota(cx, cx + 16)) {
+                for (auto z : std::views::iota(cy, cy + 16)) {
+                    auto pos = Pos2D(x, z);
+
+                    if (auto it = chunks.find(pos); it != chunks.end()) {
+                        batch[pos] = std::move(it->second);
+                        chunks.erase(it);
+                    }
+                }
             }
+        }
+
+        for (auto const& [chunk_pos, chunk_ptr] : batch) {
+            serializing::serialize_chunk(ofs, chunk_ptr, zip_world_save);
         }
     }
 
