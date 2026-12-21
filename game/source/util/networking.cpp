@@ -15,11 +15,8 @@ import game.util.logging;
 using namespace std::literals;
 
 // Wire format (integers are u64):
-//
 //   frame   := payload_len | payload
 //   payload := content_len | content | arg_count | (arg_len | arg)*
-//
-// No end marker and no separator bytes, so content/arguments may hold any byte.
 
 namespace craftbuild {
     constexpr static auto HEADER_SIZE = sizeof(u64);
@@ -41,7 +38,6 @@ namespace craftbuild {
 
     enum class Extract { INCOMPLETE, COMPLETE, INVALID };
 
-    // Pull one complete frame out of the front of `buffer`, if there is one.
     static auto extract_frame(std::string& buffer, std::string& out) -> Extract {
         if (buffer.size() < HEADER_SIZE) return Extract::INCOMPLETE;
 
@@ -93,24 +89,19 @@ namespace craftbuild {
         for (auto const& arg : message.arguments) write_string(oss, arg);
 
         auto const payload = oss.str();
-
-        // frame = 8-byte length + payload, written straight into the byte array
         auto const payload_len = u64(payload.size());
         auto data = PackedByteArray();
+
         data.resize(i64(HEADER_SIZE + payload.size()));
         std::memcpy(data.ptrw(), &payload_len, HEADER_SIZE);
         std::memcpy(data.ptrw() + HEADER_SIZE, payload.data(), payload.size());
 
-        // put_data blocks until everything is written or the connection fails.
-        // On failure the stream may hold a partial frame, so re-queueing would
-        // corrupt it; the connection is dead anyway, so just drop the message.
         if (auto const err = peer.put_data(data); err != OK) {
             log<LogType::ERROR>("Failed to send message: {}"f(message.content));
         }
     }
 
     auto ReceiveQueue::receive(StreamPeerTCP& peer, std::string& out_data) -> ReceiveState {
-        // A previous read may already have left a whole frame in the buffer.
         switch (extract_frame(buffer, out_data)) {
         case Extract::COMPLETE: return ReceiveState::COMPLETE;
         case Extract::INVALID:  return ReceiveState::ERROR;
@@ -140,7 +131,6 @@ namespace craftbuild {
         return ReceiveState::WAITING;
     }
 
-    // `data` is one payload as produced by receive() (length header already stripped).
     auto ReceiveQueue::parse(std::string_view data) -> Message {
         auto iss = std::istringstream(std::string(data), std::ios::binary);
 
@@ -150,7 +140,6 @@ namespace craftbuild {
         auto count = 0uqw;
         if (not iss.read(reinterpret_cast<char*>(&count), sizeof count)) return Message("");
 
-        // Each argument needs at least HEADER_SIZE bytes, so this bounds the reserve against bogus counts.
         if (count > data.size() / HEADER_SIZE) return Message("");
         message.arguments.reserve(count);
 

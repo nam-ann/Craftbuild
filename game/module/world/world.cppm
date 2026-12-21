@@ -85,9 +85,9 @@ export namespace craftbuild {
 
         auto chat(std::string_view message) -> std::string;
 
-        auto save_world(std::string_view path) -> void;
+        auto unload_world(std::string_view path) -> void;
         auto load_world(std::string_view path) -> bool;
-        auto save_region(std::string_view path, i32 rx, i32 ry) -> void;
+        auto unload_region(std::string_view path, i32 rx, i32 ry) -> void;
         auto load_region(std::string_view path, i32 rx, i32 ry) -> bool;
 
         friend class Client;

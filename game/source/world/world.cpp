@@ -44,7 +44,7 @@ namespace craftbuild {
     World::~World() {
         stop_src.request_stop();
         loop_cv.notify_all();
-        save_world("user://game/saves/{}"f(world_name));
+        unload_world("user://game/saves/{}"f(world_name));
     }
 
     auto World::disconnect(std::string_view player_name) -> void {
@@ -345,24 +345,19 @@ namespace craftbuild {
 
         {
             auto const lock = std::unique_lock(chunks_mutex);
-            auto it = chunks.begin();
 
-            while (it != chunks.end()) {
-                auto const& chunk_pos = it->first;
-
+            for (auto [chunk_pos, _] : chunks) {
                 if (still_viewing_chunks.find(chunk_pos) == still_viewing_chunks.end()) {
                     auto const rx = (chunk_pos.x >= 0 ? chunk_pos.x : chunk_pos.x - 15) / 16;
                     auto const ry = (chunk_pos.y >= 0 ? chunk_pos.y : chunk_pos.y - 15) / 16;
 
                     regions_to_save.insert({ rx, ry });
-                    it = chunks.erase(it);
                 }
-                else ++it;
             }
         }
 
         for (auto const& [rx, ry] : regions_to_save) {
-            save_region("user://game/saves/{}"f(world_name), rx, ry);
+            unload_region("user://game/saves/{}"f(world_name), rx, ry);
         }
     }
 
@@ -384,7 +379,7 @@ namespace craftbuild {
         return interpreter.execute_command(std::string(msg).erase(0, 1));
     }
 
-    auto World::save_world(std::string_view path) -> void {
+    auto World::unload_world(std::string_view path) -> void {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/{}.cbworld"f(path, world_name)));
         auto const std_path = std::string(real_path.utf8());
 
@@ -434,7 +429,7 @@ namespace craftbuild {
             }
         }
 
-        for (auto const& [rx, ry] : regions_to_save) save_region(path, rx, ry);
+        for (auto const& [rx, ry] : regions_to_save) unload_region(path, rx, ry);
 
         log<LogType::INFO>("World saved!");
     }
@@ -488,7 +483,7 @@ namespace craftbuild {
         return true;
     }
 
-    auto World::save_region(std::string_view path, i32 rx, i32 ry) -> void{
+    auto World::unload_region(std::string_view path, i32 rx, i32 ry) -> void{
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
         auto const std_path = std::string(real_path.utf8());
 
@@ -507,6 +502,7 @@ namespace craftbuild {
             for (auto z : std::views::iota(cy, cy + 16)) {
                 auto chunk_ptr = get_chunk(x, z);
                 serializing::serialize_chunk(ofs, chunk_ptr, zip_world_save);
+                chunks.erase(Pos2D(x, z));
             }
         }
     }
