@@ -344,30 +344,29 @@ namespace craftbuild {
             }
         }
 
-        auto regions_to_save = std::unordered_map<Pos2D<i32>, std::shared_ptr<Chunk>>();
+        auto regions_to_save = std::unordered_set<Pos2D<i32>>();
+        auto chunks_to_remove = std::unordered_set<Pos2D<i32>>();
 
         {
-            auto const lock = std::unique_lock(chunks_mutex);
-            auto it = chunks.begin();
+            auto const lock = std::shared_lock(chunks_mutex);
 
-            while (it != chunks.end()) {
-                auto&& [chunk_pos, chunk_ptr] = *it;
-
+            for (auto const& [chunk_pos, _] : chunks) {
                 if (not still_viewing_chunks.contains(chunk_pos)) {
                     auto const rx = (chunk_pos.x >= 0 ? chunk_pos.x : chunk_pos.x - 15) / 16;
                     auto const ry = (chunk_pos.y >= 0 ? chunk_pos.y : chunk_pos.y - 15) / 16;
 
-                    regions_to_save.emplace(Pos2D(rx, ry), std::move(chunk_ptr));
-                    chunks.erase(it);
+                    regions_to_save.insert(Pos2D(rx, ry));
+                    chunks_to_remove.insert(chunk_pos);
                 }
-                else ++it;
             }
         }
 
-        for (auto const& [chunk_pos, _] : regions_to_save) {
-            auto const& [rx, ry] = chunk_pos;
+        for (auto const& [rx, ry] : regions_to_save) {
             save_region("user://game/saves/{}"f(world_name), rx, ry);
         }
+
+        auto const lock = std::unique_lock(chunks_mutex);
+        for (auto const& chunk_pos : chunks_to_remove) chunks.erase(chunk_pos);
     }
 
     auto World::set_seed_and_world_name(i32 seed, std::string_view name) -> void {
@@ -507,13 +506,9 @@ namespace craftbuild {
         auto const cx = rx * 16;
         auto const cy = ry * 16;
 
-        {
-            auto const lock = std::unique_lock(chunks_mutex);
-
-            for (auto x : std::views::iota(cx, cx + 16)) {
-                for (auto z : std::views::iota(cy, cy + 16)) {
-                    serializing::serialize_chunk(ofs, get_chunk(x, z), zip_world_save);
-                }
+        for (auto x : std::views::iota(cx, cx + 16)) {
+            for (auto z : std::views::iota(cy, cy + 16)) {
+                serializing::serialize_chunk(ofs, get_chunk(x, z), zip_world_save);
             }
         }
     }
