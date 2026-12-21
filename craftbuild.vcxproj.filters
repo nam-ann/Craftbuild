@@ -170,5 +170,11 @@
     <ClCompile Include="game\source\util\serializing.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="game\source\host\client\chunk_render.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\module\host\client\chunk_render.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

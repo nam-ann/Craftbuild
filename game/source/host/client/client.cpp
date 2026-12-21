@@ -52,7 +52,7 @@ namespace craftbuild {
     static constexpr auto VOXEL_OPAQUE_SHADER = "res://assets/shaders/visual_opaque.gdshader"fs;
     static constexpr auto VOXEL_CUTOUT_SHADER = "res://assets/shaders/visual_cutout.gdshader"fs;
     static constexpr auto VOXEL_TRANSPARENT_SHADER = "res://assets/shaders/visual_transparent.gdshader"fs;
-    static constexpr auto MAX_UPLOADS = 6;
+    static constexpr auto MAX_UPLOADS = 10;
     static constexpr auto NEIGHBOR_OFFSETS = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
 
     auto Client::_ready() -> void {
@@ -545,7 +545,8 @@ namespace craftbuild {
                         get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
                     };
 
-                    chunk.generate_mesh(ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y), neighbors);
+                    auto const mats = std::array{world_opaque_material, world_cutout_material, world_transparent_material};
+                    ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
 
                     auto const lock = std::lock_guard(ready_chunk_queues_mutexes[i]);
                     ready_chunk_queues[i].push_back(chunk.chunk_pos);
@@ -585,37 +586,6 @@ namespace craftbuild {
             ? std::ranges::subrange(chunks_to_upload)
             : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
-        static auto const create_array = [](MeshData const& data) -> Array {
-            static auto vertices = PackedVector3Array();
-            static auto normals = PackedVector3Array();
-            static auto indices = PackedInt32Array();
-            static auto uvs = PackedVector2Array();
-            static auto uvs_layer = PackedVector2Array();
-
-            vertices.resize(data.vertices.size());
-            normals.resize(data.normals.size());
-            indices.resize(data.indices.size());
-            uvs.resize(data.uvs.size());
-            uvs_layer.resize(data.uvs_layer.size());
-
-            std::memcpy(vertices.ptrw(), data.vertices.data(), data.vertices.size() * sizeof(Pos3D<f32>));
-            std::memcpy(normals.ptrw(), data.normals.data(), data.normals.size() * sizeof(Pos3D<f32>));
-            std::memcpy(indices.ptrw(), data.indices.data(), data.indices.size() * sizeof(i32));
-            std::memcpy(uvs.ptrw(), data.uvs.data(), data.uvs.size() * sizeof(Pos2D<f32>));
-            std::memcpy(uvs_layer.ptrw(), data.uvs_layer.data(), data.uvs_layer.size() * sizeof(Pos2D<f32>));
-
-            auto array = Array();
-            array.resize(Mesh::ARRAY_MAX);
-
-            array[Mesh::ARRAY_VERTEX] = vertices;
-            array[Mesh::ARRAY_NORMAL] = normals;
-            array[Mesh::ARRAY_INDEX] = indices;
-            array[Mesh::ARRAY_TEX_UV] = uvs;
-            array[Mesh::ARRAY_TEX_UV2] = uvs_layer;
-
-            return array;
-        };
-
         for (auto& chunk_pos : rng) {
             auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
 
@@ -637,32 +607,10 @@ namespace craftbuild {
             for (auto sub_idx : std::views::iota(0, 4)) {
                 auto& data = chunk_data[sub_idx];
 
-                auto& opaque_mesh = data.opaque_mesh;
-                auto& cutout_mesh = data.cutout_mesh;
-                auto& transparent_mesh = data.transparent_mesh;
-
-                if (not opaque_mesh.vertices.empty() or not cutout_mesh.vertices.empty() or not transparent_mesh.vertices.empty()) {
-                    auto mesh = Ref<ArrayMesh>();
-                    mesh.instantiate();
-
-                    if (not opaque_mesh.vertices.empty()) {
-                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(opaque_mesh));
-                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_opaque_material);
-                    }
-
-                    if (not cutout_mesh.vertices.empty()) {
-                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(cutout_mesh));
-                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_cutout_material);
-                    }
-
-                    if (not transparent_mesh.vertices.empty()) {
-                        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, create_array(transparent_mesh));
-                        mesh->surface_set_material(mesh->get_surface_count() - 1, world_transparent_material);
-                    }
-
+                if (data.mesh.is_valid() and data.mesh->get_surface_count() > 0) {
                     {
                         auto const lock = std::unique_lock(chunk_render.data_mutex);
-                        update_chunk_mesh(chunk_render, chunk_pos, mesh, sub_idx);
+                        update_chunk_mesh(chunk_render, chunk_pos, data.mesh->get_mesh(), sub_idx);
                     }
 
                     if (dx <= simulate_distance and dy <= simulate_distance) {

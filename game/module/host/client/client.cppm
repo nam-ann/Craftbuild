@@ -24,6 +24,7 @@ import game.util.threading;
 import game.util.networking;
 import game.world;
 import game.world.chunk;
+import game.host.client.chunk_render;
 
 using namespace godot;
 

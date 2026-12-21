@@ -157,10 +157,12 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="game\module\host\client\chunk_render.cppm" />
     <ClCompile Include="game\module\world\block\block_data.cppm" />
     <ClCompile Include="game\module\world\block\redstone.cppm" />
     <ClCompile Include="game\module\util\serializing.cppm" />
     <ClCompile Include="game\module\world\world.cppm" />
+    <ClCompile Include="game\source\host\client\chunk_render.cpp" />
     <ClCompile Include="game\source\world\block\block_data.cpp" />
     <ClCompile Include="game\source\world\block\restone.cpp" />
     <ClCompile Include="game\source\main.cpp" />
