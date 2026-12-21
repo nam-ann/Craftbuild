@@ -400,34 +400,12 @@ namespace craftbuild {
                             continue;
                         }
 
-                        auto const& payload = message.arguments[0];
-
-                        if (payload.size() < sizeof(u32)) {
-                            log<LogType::ERROR>("Received chunk data is too small({})) to contain uncompressed size. Packet might be corrupted"f(payload.size()));
-                            continue;
-                        }
-
-                        auto uncompressed_size = 0u;
-                        std::memcpy(&uncompressed_size, payload.data(), sizeof(u32));
-
-                        auto const compressed_size = u64(payload.size() - sizeof(u32));
-                        auto compressed_pba = PackedByteArray();
-                        compressed_pba.resize(compressed_size);
-                        std::memcpy(compressed_pba.ptrw(), payload.data() + sizeof(u32), compressed_size);
-
-                        auto const decompressed_pba = compressed_pba.decompress(uncompressed_size, FileAccess::COMPRESSION_ZSTD);
-
-                        if (decompressed_pba.is_empty() and uncompressed_size > 0) {
-                            log<LogType::ERROR>("Failed to decompress chunk data. Packet might be corrupted");
-                            continue;
-                        }
-
                         // Deserialize
-                        auto const world_data = std::string(reinterpret_cast<char const*>(decompressed_pba.ptr()), decompressed_pba.size());
-                        auto iss = std::istringstream(world_data, std::ios::binary);
-
                         auto const [cx, cy] = std::tuple(std::stoi(message.arguments[1]), std::stoi(message.arguments[2]));
                         auto& chunk = *get_or_create_chunk(cx, cy);
+
+                        auto const& data = message.arguments[0];
+                        auto iss = std::istringstream(data, std::ios::binary);
 
                         serializing::deserialize_chunk(iss, chunk);
 
@@ -1042,7 +1020,7 @@ namespace craftbuild {
         return { player_x.load(std::memory_order::relaxed), player_y.load(std::memory_order::relaxed), player_z.load(std::memory_order::relaxed) };
 	}
 
-    auto Client::set_seed_and_world_name(i32 seed, const String name) -> void {
+    auto Client::set_seed_and_world_name(i32 seed, String const name) -> void {
         if (server_ptr) server_ptr->set_seed_and_world_name(seed, std::string(name.utf8()));
     }
 
@@ -1050,6 +1028,10 @@ namespace craftbuild {
     auto Client::set_render_distance(u32 rd) -> void { render_distance = rd; }
     auto Client::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }
     auto Client::set_server_socket(String ip, i32 port) -> void { server_socket = std::tuple(ip, port); }
+    
+    auto Client::set_zip_world_save(bool zws) -> void {
+        if (server_ptr) server_ptr->set_zip_world_save(zws);
+    }
     
     void Client::_bind_methods() {
         ADD_SIGNAL(MethodInfo("chat_output", PropertyInfo(Variant::STRING, "line")));
@@ -1067,5 +1049,6 @@ namespace craftbuild {
         ClassDB::bind_method(D_METHOD("set_render_distance", "rd"), &Client::set_render_distance);
         ClassDB::bind_method(D_METHOD("set_cpu_sleep_time", "stc"), &Client::set_cpu_sleep_time);
         ClassDB::bind_method(D_METHOD("set_server_socket", "stc"), &Client::set_server_socket);
+        ClassDB::bind_method(D_METHOD("set_zip_world_save", "stc"), &Client::set_zip_world_save);
     }
 }

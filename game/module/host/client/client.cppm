@@ -118,6 +118,7 @@ export namespace craftbuild {
         auto set_render_distance(u32 rd) -> void;
         auto set_cpu_sleep_time(u32 stc) -> void;
         auto set_server_socket(String ip, i32 port) -> void;
+        auto set_zip_world_save(bool zws) -> void;
 
         static auto _bind_methods() -> void;
 

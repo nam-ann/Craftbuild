@@ -35,6 +35,7 @@ export namespace craftbuild {
         Ref<FastNoiseLite> noise;
         std::atomic<i32> world_seed = 0dw;
         std::string world_name = "My World";
+        bool zip_world_save = false;
 
         std::unordered_map<std::string, PlayerData, string_hash, std::equal_to<>> players;
         std::unordered_map<std::string, u8, string_hash, std::equal_to<>> online_players;
@@ -80,6 +81,7 @@ export namespace craftbuild {
         auto set_seed_and_world_name(i32 seed, std::string_view name) -> void;
         auto set_render_distance(u32 rd) -> void;
         auto set_cpu_sleep_time(u32 stc) -> void;
+        auto set_zip_world_save(bool zws) -> void;
 
         auto chat(std::string_view message) -> std::string;
 

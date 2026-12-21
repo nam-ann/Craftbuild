@@ -1,14 +1,31 @@
+module;
+
+#include <defs.hpp>
+
+DISABLE_WARNING
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+ENABLE_WARNING
+
 module game.util.serializing;
 
 import misc.string;
 import game.util.logging;
 
+using namespace std::literals;
+using namespace godot;
+
 namespace craftbuild {
-	auto serializing::serialize_chunk(std::ostream& os, std::shared_ptr<Chunk> const& chunk_ptr) -> void {
+	auto serializing::serialize_chunk(std::ostream& final_os, std::shared_ptr<Chunk> const& chunk_ptr, bool zip) -> void {
         auto const chunk_exists = chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire);
-        os.write(reinterpret_cast<char const*>(&chunk_exists), sizeof chunk_exists);
+        final_os.write(reinterpret_cast<char const*>(&chunk_exists), sizeof chunk_exists);
 
         if (not chunk_exists) return;
+
+        final_os.write(reinterpret_cast<char const*>(&zip), sizeof zip);
+        
+        auto oss = std::ostringstream(std::ios::binary);
+        auto& os = zip ? oss : final_os;
 
         auto& chunk = *chunk_ptr;
         auto const data_lock = std::shared_lock(chunk.data_mutex);
@@ -67,13 +84,70 @@ namespace craftbuild {
 
             os.write(reinterpret_cast<char const*>(&block_id), sizeof block_id);
         }
+
+        if (zip) {
+            auto raw_data = oss.str();
+            auto uncompressed_size = u32(raw_data.size());
+
+            auto pba = PackedByteArray();
+            pba.resize(uncompressed_size);
+            std::memcpy(pba.ptrw(), raw_data.data(), uncompressed_size);
+
+            auto compressed_pba = pba.compress(FileAccess::COMPRESSION_ZSTD);
+
+            auto final_payload = ""s;
+            final_payload.resize(sizeof uncompressed_size + compressed_pba.size());
+
+            std::memcpy(final_payload.data(), &uncompressed_size, sizeof uncompressed_size);
+            std::memcpy(final_payload.data() + sizeof uncompressed_size, compressed_pba.ptr(), compressed_pba.size());
+
+            auto payload_size = u64(final_payload.size());
+
+            final_os.write(reinterpret_cast<char const*>(&payload_size), sizeof payload_size);
+            final_os.write(final_payload.data(), payload_size);
+        }
 	}
 
-    auto serializing::deserialize_chunk(std::istream& is, Chunk& chunk) -> void {
+    auto serializing::deserialize_chunk(std::istream& first_is, Chunk& chunk) -> void {
         auto chunk_exists = false;
-        is.read(reinterpret_cast<char*>(&chunk_exists), sizeof chunk_exists);
+        first_is.read(reinterpret_cast<char*>(&chunk_exists), sizeof chunk_exists);
 
         if (not chunk_exists) return;
+
+        auto zip = false;
+        first_is.read(reinterpret_cast<char*>(&zip), sizeof zip);
+
+        auto iss = std::istringstream(std::ios::binary);
+
+        if (zip) {
+            auto payload = ""s;
+            auto payload_size = 0uqw;
+
+            first_is.read(reinterpret_cast<char*>(&payload_size), sizeof payload_size);
+            payload.resize(payload_size);
+
+            first_is.read(payload.data(), payload_size);
+
+            auto uncompressed_size = 0u;
+            std::memcpy(&uncompressed_size, payload.data(), sizeof(u32));
+
+            auto const compressed_size = u64(payload.size() - sizeof(u32));
+            auto compressed_pba = PackedByteArray();
+            compressed_pba.resize(compressed_size);
+            std::memcpy(compressed_pba.ptrw(), payload.data() + sizeof(u32), compressed_size);
+
+            auto const decompressed_pba = compressed_pba.decompress(uncompressed_size, FileAccess::COMPRESSION_ZSTD);
+
+            if (decompressed_pba.is_empty() and uncompressed_size > 0) {
+                log<LogType::ERROR>("Failed to decompress chunk data. Packet might be corrupted");
+                return;
+            }
+
+            auto const data = std::string(reinterpret_cast<char const*>(decompressed_pba.ptr()), decompressed_pba.size());
+            iss = std::istringstream(data, std::ios::binary);
+        }
+
+        auto& is = zip ? iss : first_is;
 
         auto const data_lock = std::unique_lock(chunk.data_mutex);
         chunk.clear();

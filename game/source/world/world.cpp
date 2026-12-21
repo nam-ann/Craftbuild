@@ -234,27 +234,11 @@ namespace craftbuild {
 
         auto oss = std::ostringstream(std::ios::binary | std::ios::out);
 
-        serializing::serialize_chunk(oss, chunk_ptr);
+        serializing::serialize_chunk(oss, chunk_ptr, true);
 
         oss.write(reinterpret_cast<char const*>(&chunk.chunk_version), sizeof chunk.chunk_version);
 
-        // Zip
-        auto raw_data = oss.str();
-        auto uncompressed_size = u32(raw_data.size());
-
-        auto pba = PackedByteArray();
-        pba.resize(uncompressed_size);
-        std::memcpy(pba.ptrw(), raw_data.data(), uncompressed_size);
-
-        auto compressed_pba = pba.compress(FileAccess::COMPRESSION_ZSTD);
-
-        auto final_payload = ""s;
-        final_payload.resize(sizeof uncompressed_size + compressed_pba.size());
-
-        std::memcpy(final_payload.data(), &uncompressed_size, sizeof uncompressed_size);
-        std::memcpy(final_payload.data() + sizeof uncompressed_size, compressed_pba.ptr(), compressed_pba.size());
-
-        return final_payload;
+        return oss.str();
     }
 
     auto World::get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk> {
@@ -390,6 +374,7 @@ namespace craftbuild {
 
     auto World::set_render_distance(u32 rd) -> void { render_distance = rd; }
     auto World::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }
+    auto World::set_zip_world_save(bool zws) -> void { zip_world_save = zws; }
 
     auto World::chat(std::string_view msg) -> std::string {
         if (msg.empty()) return "";
@@ -521,7 +506,7 @@ namespace craftbuild {
         for (auto x : std::views::iota(cx, cx + 16)) {
             for (auto z : std::views::iota(cy, cy + 16)) {
                 auto chunk_ptr = get_chunk(x, z);
-                serializing::serialize_chunk(ofs, chunk_ptr);
+                serializing::serialize_chunk(ofs, chunk_ptr, zip_world_save);
             }
         }
     }
