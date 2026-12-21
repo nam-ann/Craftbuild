@@ -50,11 +50,14 @@ namespace craftbuild {
     auto World::disconnect(std::string_view player_name) -> void {
         if (not players.contains(player_name)) return;
 
-        auto const lock = std::unique_lock(player_mutex);
-        online_players.erase(player_name);
+        {
+            auto const lock = std::unique_lock(player_mutex);
+            online_players.erase(player_name);
+        }
 
         {
-            auto const lock = std::lock_guard(current_player_mutex);
+            auto const lock1 = std::lock_guard(current_player_mutex);
+            auto const lock2 = std::shared_lock(player_mutex);
             current_player = online_players.begin();
         }
 
@@ -508,7 +511,7 @@ namespace craftbuild {
                     auto pos = Pos2D(x, z);
 
                     if (auto it = chunks.find(pos); it != chunks.end()) {
-                        batch[pos] = std::move(it->second);
+                        batch.emplace(pos, std::move(it->second));
                         chunks.erase(it);
                     }
                 }
