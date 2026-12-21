@@ -1,5 +1,8 @@
 module game.util.serializing;
 
+import misc.string;
+import game.util.logging;
+
 namespace craftbuild {
 	auto serializing::serialize_chunk(std::ostream& os, std::shared_ptr<Chunk> const& chunk_ptr) -> void {
         auto const chunk_exists = chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire);
@@ -67,7 +70,7 @@ namespace craftbuild {
 	}
 
     auto serializing::deserialize_chunk(std::istream& is, Chunk& chunk) -> void {
-        bool chunk_exists = true;
+        auto chunk_exists = false;
         is.read(reinterpret_cast<char*>(&chunk_exists), sizeof chunk_exists);
 
         if (not chunk_exists) return;
@@ -129,7 +132,7 @@ namespace craftbuild {
             auto tag_storages_size = 0uqw;
             is.read(reinterpret_cast<char*>(&tag_storages_size), sizeof tag_storages_size);
             for (auto k : std::views::iota(0uqw, tag_storages_size)) {
-                u32 key = 0;
+                auto key = 0udw;
                 is.read(reinterpret_cast<char*>(&key), sizeof key);
                 tag_storages.insert(key);
             }
@@ -147,8 +150,6 @@ namespace craftbuild {
 
             is.read(reinterpret_cast<char*>(&chunk.extended_block_id[pos]), sizeof chunk.extended_block_id[pos]);
         }
-
-        is.read(reinterpret_cast<char*>(&chunk.chunk_version), sizeof chunk.chunk_version);
 
         chunk.chunk_version = 1;
         chunk.generated.store(true, std::memory_order::release);

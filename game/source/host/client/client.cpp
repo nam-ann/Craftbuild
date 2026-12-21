@@ -433,6 +433,8 @@ namespace craftbuild {
 
                         serializing::deserialize_chunk(iss, chunk);
 
+                        iss.read(reinterpret_cast<char*>(&chunk.chunk_version), sizeof chunk.chunk_version);
+
                         {
                             auto const data_lock = std::unique_lock(chunk.data_mutex);
                             for (auto const& o : NEIGHBOR_OFFSETS) {

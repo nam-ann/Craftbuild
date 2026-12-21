@@ -237,6 +237,8 @@ namespace craftbuild {
 
         serializing::serialize_chunk(oss, chunk_ptr);
 
+        oss.write(reinterpret_cast<char const*>(&chunk.chunk_version), sizeof chunk.chunk_version);
+
         // Zip
         auto raw_data = oss.str();
         auto uncompressed_size = u32(raw_data.size());

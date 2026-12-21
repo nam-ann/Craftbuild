@@ -84,6 +84,8 @@ namespace craftbuild {
     }
 
     auto Player::_process(f64 delta) -> void {
+        if (not client_ptr) return;
+
         hit = raycast_block();
         if (hit.is_empty()) {
             if (selection_box->get_parent() == client_ptr) client_ptr->remove_child(selection_box);
