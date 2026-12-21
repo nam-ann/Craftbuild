@@ -141,27 +141,29 @@ namespace craftbuild {
         set_block(pos, block_registry::get_id(block));
     }
     auto Chunk::set_block(Pos3D<u8> const& pos, u32 block_id) -> void {
-        auto const lock = std::unique_lock(data_mutex);
+        {
+            auto const lock = std::unique_lock(data_mutex);
 
-        if (block_ids_size >= 255) {
-            extended_block_id[pos] = block_id;
-            return;
+            if (block_ids_size >= 255) {
+                extended_block_id[pos] = block_id;
+                return;
+            }
+
+            if (id2block.contains(block_id)) {
+                blocks[pos.x][pos.y][pos.z] = id2block[block_id];
+                return;
+            }
+
+            blocks[pos.x][pos.y][pos.z] = block_ids_size;
+            id2block[block_id] = block_ids_size;
+            block_ids[block_ids_size++] = block_id;
         }
-
-        if (id2block.contains(block_id)) {
-            blocks[pos.x][pos.y][pos.z] = id2block[block_id];
-            return;
-        }
-
-        blocks[pos.x][pos.y][pos.z] = block_ids_size;
-        id2block[block_id] = block_ids_size;
-        block_ids[block_ids_size++] = block_id;
 
         auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
         for (auto const& [meta, data] : default_metadatas) set_block_metadata(pos, meta, data);
 
         auto const& default_tags = block_registry::get_block(block_id).init_tags();
-        for (auto tag : default_tags) tag_ids[pos].emplace(tag);
+        for (auto tag : default_tags) tag_block(pos, tag);
     }
 
     auto Chunk::tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void {
