@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -10,7 +7,6 @@ DISABLE_WARNING
 #include <godot_cpp/classes/static_body3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
-ENABLE_WARNING
 
 export module game.host.client;
 
@@ -71,7 +67,7 @@ export namespace craftbuild {
 
         SendDeque send_deque;
         ReceiveQueue receive_queue;
-		std::unique_ptr<World> server_ptr;
+		std::unique_ptr<World> world_ptr;
 
         jthread log_thread;
         jthread network_thread;

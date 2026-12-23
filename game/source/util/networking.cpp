@@ -1,10 +1,6 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/stream_peer_tcp.hpp>
-ENABLE_WARNING
 
 module game.util.networking;
 
@@ -58,12 +54,12 @@ namespace craftbuild {
     }
 
     auto SendDeque::prioritize(Message const& message) -> void {
-        auto const lock = std::lock_guard(msg_mutex);
+        auto const lock = std::scoped_lock(msg_mutex);
         msg.push_front(message);
     }
 
     auto SendDeque::store(Message const& message) -> void {
-        auto const lock = std::lock_guard(msg_mutex);
+        auto const lock = std::scoped_lock(msg_mutex);
         msg.push_back(message);
     }
 
@@ -72,7 +68,7 @@ namespace craftbuild {
 
         auto message = Message();
         {
-            auto const lock = std::lock_guard(msg_mutex);
+            auto const lock = std::scoped_lock(msg_mutex);
             if (msg.empty()) return;
 
             message.swap(msg.front());

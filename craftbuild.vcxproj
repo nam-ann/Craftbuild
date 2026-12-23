@@ -70,6 +70,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ExternalIncludePath>.\godot-cpp\include;.\godot-cpp\gen\include;$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -141,10 +144,11 @@
       <LanguageStandard>stdcpplatest</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.hpp</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>.\;.\godot-cpp\gen\include;.\godot-cpp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/vmg %(AdditionalOptions)</AdditionalOptions>
       <CompileAs>Default</CompileAs>
       <DisableSpecificWarnings>4455</DisableSpecificWarnings>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -158,11 +162,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="game\module\host\client\chunk_render.cppm" />
+    <ClCompile Include="game\module\host\init.cppm" />
     <ClCompile Include="game\module\world\block\block_data.cppm" />
     <ClCompile Include="game\module\world\block\redstone.cppm" />
     <ClCompile Include="game\module\util\serializing.cppm" />
     <ClCompile Include="game\module\world\world.cppm" />
     <ClCompile Include="game\source\host\client\chunk_render.cpp" />
+    <ClCompile Include="game\source\host\init.cpp" />
     <ClCompile Include="game\source\world\block\block_data.cpp" />
     <ClCompile Include="game\source\world\block\restone.cpp" />
     <ClCompile Include="game\source\main.cpp" />
@@ -175,8 +181,8 @@
     <ClCompile Include="game\source\util\logging.cpp" />
     <ClCompile Include="game\source\util\networking.cpp" />
     <ClCompile Include="game\source\host\client\skin_managment.cpp" />
-    <ClCompile Include="game\source\host\server.cpp" />
-    <ClCompile Include="game\module\host\server.cppm" />
+    <ClCompile Include="game\source\host\server\server.cpp" />
+    <ClCompile Include="game\module\host\server\server.cppm" />
     <ClCompile Include="game\module\world\generation\cave.cppm" />
     <ClCompile Include="game\source\util\threading.cpp" />
     <ClCompile Include="game\source\util\serializing.cpp" />
@@ -223,7 +229,6 @@
     <ClCompile Include="game\source\world\chunk.cpp" />
     <ClCompile Include="game\source\world\generation\terrain.cpp" />
     <ClCompile Include="misc\string.cppm" />
-    <ClInclude Include="defs.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="game\source\host\client\player.cpp" />

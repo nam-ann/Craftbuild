@@ -1,15 +1,11 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/character_body3d.hpp>
-ENABLE_WARNING
 
 export module game.host.client.player;
 

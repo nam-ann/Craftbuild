@@ -31,7 +31,7 @@ export namespace craftbuild {
 
         auto enqueue(ThreadPoolCallable auto&& f) -> void {
             {
-                auto lock = std::lock_guard(mutex);
+                auto lock = std::scoped_lock(mutex);
                 tasks.emplace(std::forward<decltype(f)>(f));
             }
             cv.notify_one();

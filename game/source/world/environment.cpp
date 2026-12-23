@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/vector3.hpp>
@@ -18,7 +15,6 @@ DISABLE_WARNING
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/procedural_sky_material.hpp>
-ENABLE_WARNING
 
 module game.world.environment;
 

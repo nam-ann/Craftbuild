@@ -1,11 +1,7 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/fast_noise_lite.hpp>
-ENABLE_WARNING
 
 export module game.world.chunk;
 

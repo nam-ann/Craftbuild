@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/importer_mesh.hpp>
@@ -12,7 +9,6 @@ DISABLE_WARNING
 #include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/occluder_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
-ENABLE_WARNING
 
 export module game.host.client.chunk_render;
 

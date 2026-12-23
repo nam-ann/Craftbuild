@@ -1,13 +1,9 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/tcp_server.hpp>
 #include <godot_cpp/classes/fast_noise_lite.hpp>
 #include <godot_cpp/classes/stream_peer_tcp.hpp>
-ENABLE_WARNING
 
 export module game.world;
 

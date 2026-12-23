@@ -15,11 +15,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="defs.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <ClCompile Include="game\source\host\client\client.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -80,10 +75,10 @@
     <ClCompile Include="game\source\command.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\host\server.cppm">
+    <ClCompile Include="game\module\host\server\server.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\host\server.cpp">
+    <ClCompile Include="game\source\host\server\server.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\util\networking.cppm">
@@ -174,6 +169,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\host\client\chunk_render.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\module\host\init.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\source\host\init.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

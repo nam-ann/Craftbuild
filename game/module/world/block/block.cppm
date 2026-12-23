@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
@@ -10,7 +7,6 @@ DISABLE_WARNING
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector3.hpp>
-ENABLE_WARNING
 
 export module game.world.block;
 

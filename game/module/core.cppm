@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/wrapped.hpp>
 #include <godot_cpp/core/defs.hpp>
@@ -10,7 +7,6 @@ DISABLE_WARNING
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/vector3i.hpp>
-ENABLE_WARNING
 
 export module game.core;
 

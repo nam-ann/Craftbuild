@@ -1,8 +1,5 @@
-#include <defs.hpp>
 
-DISABLE_WARNING
 #include <godot_cpp/classes/engine.hpp>
-ENABLE_WARNING
 
 import misc.pos;
 import misc.string;

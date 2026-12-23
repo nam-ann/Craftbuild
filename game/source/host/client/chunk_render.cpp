@@ -1,11 +1,7 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
-ENABLE_WARNING
 
 module game.host.client.chunk_render;
 

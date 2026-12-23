@@ -1,12 +1,8 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
-ENABLE_WARNING
 
 module game.world.block;
 

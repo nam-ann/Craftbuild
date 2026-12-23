@@ -1,11 +1,7 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
-ENABLE_WARNING
 
 export module game.host.client.texture.asset_loader;
 

@@ -1,11 +1,7 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/classes/file_access.hpp>
-ENABLE_WARNING
 
 module game.util.serializing;
 

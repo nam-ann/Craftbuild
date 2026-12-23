@@ -1,11 +1,7 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
-ENABLE_WARNING
 
 #define LOC_PARAM std::source_location __loc__
 
@@ -44,7 +40,7 @@ namespace craftbuild {
     auto LogQueue::store(std::string_view log, std::string_view file_log) -> void {
         if (craftbuild_debug) UtilityFunctions::print(to_gstring(log));
 
-        auto const lock = std::lock_guard(log_mutex);
+        auto const lock = std::scoped_lock(log_mutex);
         (file_queue += file_log) += "\n";
     }
 
@@ -52,7 +48,7 @@ namespace craftbuild {
         auto file_dump = ""s;
 
         {
-            auto const lock = std::lock_guard(log_mutex);
+            auto const lock = std::scoped_lock(log_mutex);
             file_dump.swap(file_queue);
         }
 

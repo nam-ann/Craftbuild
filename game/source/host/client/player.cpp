@@ -1,8 +1,5 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/window.hpp>
@@ -26,7 +23,6 @@ DISABLE_WARNING
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/vector3i.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
-ENABLE_WARNING
 
 module game.host.client.player;
 
@@ -290,7 +286,7 @@ namespace craftbuild {
         }
 
         for (auto i : std::views::iota(0, 9)) {
-            auto key = (Key)(KEY_1 + i);
+            auto key = Key(KEY_1 + i);
             if (Input::get_singleton()->is_key_pressed(key)) {
                 if (event->is_pressed() and not event->is_echo()) select_slot(i);
             }

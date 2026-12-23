@@ -1,13 +1,9 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/fast_noise_lite.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
-ENABLE_WARNING
 
 module game.world;
 
@@ -56,7 +52,7 @@ namespace craftbuild {
         }
 
         {
-            auto const lock1 = std::lock_guard(current_player_mutex);
+            auto const lock1 = std::scoped_lock(current_player_mutex);
             auto const lock2 = std::shared_lock(player_mutex);
             current_player = online_players.begin();
         }
@@ -71,7 +67,7 @@ namespace craftbuild {
         online_players[player_name_str];
 
         {
-            auto const lock = std::lock_guard(current_player_mutex);
+            auto const lock = std::scoped_lock(current_player_mutex);
             current_player = online_players.begin();
         }
 
@@ -122,7 +118,7 @@ namespace craftbuild {
                 }
 
                 {
-                    auto const lock1 = std::lock_guard(current_player_mutex);
+                    auto const lock1 = std::scoped_lock(current_player_mutex);
                     auto pos = Pos3D<fsize>();
                     {
                         auto const lock = std::shared_lock(player_mutex);
@@ -159,7 +155,7 @@ namespace craftbuild {
             if (chunk_ptr->generated.load(std::memory_order::acquire)) return;
 
             {
-                auto const lock = std::lock_guard(pending_jobs_mutex);
+                auto const lock = std::scoped_lock(pending_jobs_mutex);
                 if (pending_terrain_jobs.contains(chunk_pos)) return;
                 pending_terrain_jobs.insert(chunk_pos);
             }
@@ -184,7 +180,7 @@ namespace craftbuild {
                 }
 
                 {
-                    auto const lock = std::lock_guard(pending_jobs_mutex);
+                    auto const lock = std::scoped_lock(pending_jobs_mutex);
                     pending_terrain_jobs.erase(chunk.chunk_pos);
                 }
 
@@ -336,8 +332,8 @@ namespace craftbuild {
                 auto const lock = std::shared_lock(player_mutex);
                 for (auto const& [player_name, _] : online_players) {
                     auto& player_pos = players[player_name].pos;
-                    auto const dx = std::abs(chunk_pos.x - i32(std::floor(player_pos.x / Chunk::WIDTH)));
-                    auto const dz = std::abs(chunk_pos.y - i32(std::floor(player_pos.z / Chunk::WIDTH)));
+                    auto const dx = u32(std::abs(chunk_pos.x - i32(std::floor(player_pos.x / Chunk::WIDTH))));
+                    auto const dz = u32(std::abs(chunk_pos.y - i32(std::floor(player_pos.z / Chunk::WIDTH))));
 
                     if (dx <= unload_dist and dz <= unload_dist) still_viewing_chunks.insert(chunk_pos);
                 }

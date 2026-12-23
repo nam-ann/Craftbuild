@@ -1,10 +1,6 @@
 module;
 
-#include <defs.hpp>
-
-DISABLE_WARNING
 #include <godot_cpp/classes/stream_peer_tcp.hpp>
-ENABLE_WARNING
 
 export module game.util.networking;
 
