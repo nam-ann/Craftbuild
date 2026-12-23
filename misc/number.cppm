@@ -15,16 +15,18 @@ export {
 	using f64 = double;
 	using usize = std::size_t;
 
-#define CAST(T, v) if (not std::in_range<T>(v)) { throw "literal out of range for " #v; } return T(v)
+#define UCAST(T, v) if (not std::in_range<T>(v)) { throw "literal out of range for " #T; } return T(v)
+#define SCAST(T, v) if (v > std::numeric_limits<T>::max() + 1ull) { throw "literal out of range for " #T; } return T(v)
 
-	consteval auto operator"" b  (unsigned long long v) -> i8  { CAST(i8 , v); }
-	consteval auto operator"" w  (unsigned long long v) -> i16 { CAST(i16, v); }
-	consteval auto operator"" dw (unsigned long long v) -> i32 { CAST(i32, v); }
-	consteval auto operator"" qw (unsigned long long v) -> i64 { CAST(i64, v); }
-	consteval auto operator"" ub (unsigned long long v) -> u8  { CAST(u8 , v); }
-	consteval auto operator"" uw (unsigned long long v) -> u16 { CAST(u16, v); }
-	consteval auto operator"" udw(unsigned long long v) -> u32 { CAST(u32, v); }
-	consteval auto operator"" uqw(unsigned long long v) -> u64 { CAST(u64, v); }
+	consteval auto operator"" b  (unsigned long long v) -> i8  { SCAST(i8 , v); }
+	consteval auto operator"" w  (unsigned long long v) -> i16 { SCAST(i16, v); }
+	consteval auto operator"" dw (unsigned long long v) -> i32 { SCAST(i32, v); }
+	consteval auto operator"" qw (unsigned long long v) -> i64 { SCAST(i64, v); }
+	consteval auto operator"" ub (unsigned long long v) -> u8  { UCAST(u8 , v); }
+	consteval auto operator"" uw (unsigned long long v) -> u16 { UCAST(u16, v); }
+	consteval auto operator"" udw(unsigned long long v) -> u32 { UCAST(u32, v); }
+	consteval auto operator"" uqw(unsigned long long v) -> u64 { UCAST(u64, v); }
 
-#undef CAST
+#undef UCAST
+#undef SCAST
 }
