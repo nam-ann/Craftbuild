@@ -38,6 +38,7 @@ export namespace craftbuild {
     inline constexpr auto MAXIMUM_CAMERA_ANGLE = 2.0000002384185791015625fz;
 
     auto to_gstring(std::string_view s) -> String { return String::utf8(s.data(), s.size()); }
+    auto to_sstring(String const& s) -> std::string { auto const cs = s.utf8(); return std::string(cs.get_data(), cs.length()); }
 }
 
 template <typename T>

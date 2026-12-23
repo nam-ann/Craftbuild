@@ -114,7 +114,7 @@ namespace craftbuild {
             }
         }
 
-        static constinit auto deferred_chunks = std::vector<Pos2D<i32>>{};
+        static auto deferred_chunks = std::vector<Pos2D<i32>>{};
 
         auto const state = upload_meshes(deferred_chunks);
         switch (state) {
@@ -657,10 +657,10 @@ namespace craftbuild {
         chunk_form.collision_shape->set_shape(concave);
     }
 
-    auto Client::create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void {
+    auto Client::create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& occluder_faces) -> void {
         if (not chunk_form.mesh_instances[0]) return;
 
-        auto const count = collision_faces.size();
+        auto const count = occluder_faces.size();
         auto const valid_count = count - (count % 3);
 
         if (valid_count <= 0) {
@@ -668,7 +668,7 @@ namespace craftbuild {
             return;
         }
 
-        auto vertices = collision_faces;
+        auto vertices = occluder_faces;
         auto indices = PackedInt32Array();
         vertices.resize(valid_count);
         indices.resize(valid_count);
@@ -825,7 +825,7 @@ namespace craftbuild {
 
     auto Client::save_userdata(std::string_view path) -> void {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
-        auto const std_path = std::string(real_path.utf8());
+        auto const std_path = to_sstring(real_path);
 
         // Tạo thư mục
         std::filesystem::create_directories(std::filesystem::path(std_path).parent_path());
@@ -849,7 +849,7 @@ namespace craftbuild {
 
     auto Client::load_userdata(std::string_view path) -> bool {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
-        auto const std_path = std::string(real_path.utf8());
+        auto const std_path = to_sstring(real_path);
 
         auto ifs = std::ifstream(std_path, std::ios::binary);
         if (not ifs.is_open()) return false;
@@ -891,9 +891,9 @@ namespace craftbuild {
     }
 
     auto Client::chat(String const msg) -> void {
-        if (not world_ptr) send_deque.store({ "Chat", { std::string(msg.utf8()) } });
+        if (not world_ptr) send_deque.store({ "Chat", { to_sstring(msg) } });
         else {
-            auto const output = world_ptr->chat(std::string(msg.utf8()));
+            auto const output = world_ptr->chat(to_sstring(msg));
 			emit_signal("chat_output", to_gstring(output));
         }
 
@@ -907,7 +907,7 @@ namespace craftbuild {
 	}
 
     auto Client::set_seed_and_world_name(i32 seed, String const name) -> void {
-        if (world_ptr) world_ptr->set_seed_and_world_name(seed, std::string(name.utf8()));
+        if (world_ptr) world_ptr->set_seed_and_world_name(seed, to_sstring(name));
     }
 
     auto Client::set_simulate_distance(u32 sd) -> void { simulate_distance = sd; }

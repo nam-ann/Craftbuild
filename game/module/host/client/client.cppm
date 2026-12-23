@@ -89,7 +89,7 @@ export namespace craftbuild {
         auto submit_jobs() -> void;
 		auto upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState;
         auto create_chunk_collision(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void;
-        auto create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void;
+        auto create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& occluder_faces) -> void;
         auto update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
         auto update_distant_chunks() -> void;
 

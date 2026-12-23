@@ -258,7 +258,7 @@ namespace craftbuild {
 
         auto const path = "user://game/saves/{}"f(world_name);
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
-        auto const std_path = std::string(real_path.utf8());
+        auto const std_path = to_sstring(real_path);
 
         auto const chunk_pos = Pos2D(cx, cy);
 
@@ -385,7 +385,7 @@ namespace craftbuild {
 
     auto World::save_world(std::string_view path) -> void {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/{}.cbworld"f(path, world_name)));
-        auto const std_path = std::string(real_path.utf8());
+        auto const std_path = to_sstring(real_path);
 
         // Tạo thư mục
         std::filesystem::create_directories(std::filesystem::path(std_path).parent_path());
@@ -441,7 +441,7 @@ namespace craftbuild {
     auto World::load_world(std::string_view path) -> bool {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/{}.cbworld"f(path, world_name)));
         
-        auto ifs = std::ifstream(real_path.utf8(), std::ios::binary);
+        auto ifs = std::ifstream(to_sstring(real_path), std::ios::binary);
         if (not ifs.is_open()) return false;
 
         log<LogType::INFO>("Loading world...");
@@ -489,7 +489,7 @@ namespace craftbuild {
 
     auto World::save_region(std::string_view path, i32 rx, i32 ry) -> void{
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
-        auto const std_path = std::string(real_path.utf8());
+        auto const std_path = to_sstring(real_path);
 
         std::filesystem::create_directories(std::filesystem::path(std_path).parent_path());
 
@@ -512,7 +512,7 @@ namespace craftbuild {
     auto World::load_region(std::string_view path, i32 rx, i32 ry) -> bool {
         auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring("{}/regions/{}_{}.cbregion"f(path, rx, ry)));
         
-        auto ifs = std::ifstream(real_path.utf8(), std::ios::binary);
+        auto ifs = std::ifstream(to_sstring(real_path), std::ios::binary);
         if (not ifs.is_open()) return false;
 
         auto const w_rx = rx * 16;
