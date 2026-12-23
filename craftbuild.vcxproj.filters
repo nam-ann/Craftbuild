@@ -66,7 +66,7 @@
     <ClCompile Include="game\module\world\generation\terrain.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\world\environment.cppm">
+    <ClCompile Include="game\module\host\client\rendering\environment.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\command.cppm">
@@ -111,7 +111,7 @@
     <ClCompile Include="game\source\world\generation\terrain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\world\environment.cpp">
+    <ClCompile Include="game\source\host\client\rendering\environment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\world\block\redstone.cppm">
@@ -165,10 +165,10 @@
     <ClCompile Include="game\source\util\serializing.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\host\client\chunk_render.cpp">
+    <ClCompile Include="game\source\host\client\rendering\chunk.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\host\client\chunk_render.cppm">
+    <ClCompile Include="game\module\host\client\rendering\chunk.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\host\init.cppm">

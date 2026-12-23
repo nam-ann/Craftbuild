@@ -10,7 +10,7 @@ module;
 #include <godot_cpp/classes/occluder_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 
-export module game.host.client.chunk_render;
+export module game.host.client.rendering.chunk;
 
 import std;
 
@@ -27,29 +27,29 @@ export namespace craftbuild {
         Pos3D<u8> local_pos;
     };
 
-    struct RenderData final {
+    struct RenderingData final {
         Ref<ImporterMesh> mesh;
         std::vector<Pos3D<fsize>> collision_faces;
         std::vector<Pos3D<fsize>> occluder_faces;
         std::vector<ComplexBlockInstance> complex_instance;
     };
 
-    using RenderDatas = std::array<RenderData, 4>;
+    using RenderingDatas = std::array<RenderingData, 4>;
 
-    enum class RenderType : u8 { OPAQUE, CUTOUT, TRANSPARENT };
+    enum class RenderingType : u8 { OPAQUE, CUTOUT, TRANSPARENT };
 
     struct FaceMask final {
         i32 layer = 0dw;
         bool back_face = false;
-        RenderType render_type = RenderType::OPAQUE;
+        RenderingType render_type = RenderingType::OPAQUE;
 
         constexpr FaceMask();
-        constexpr FaceMask(i32 layer, bool back_face, RenderType render_type);
+        constexpr FaceMask(i32 layer, bool back_face, RenderingType render_type);
 
-        constexpr auto operator==(const FaceMask& other) const -> bool;
+        constexpr auto operator==(FaceMask const& other) const -> bool;
     };
 
-    struct ChunkRender final {
+    struct ChunkForm final {
         std::array<MeshInstance3D*, 4> mesh_instances;
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
@@ -59,7 +59,7 @@ export namespace craftbuild {
         StaticBody3D* dynamic_body = nullptr;
         mutable std::shared_mutex data_mutex;
 
-        std::unique_ptr<RenderDatas> pending_meshes_data = nullptr;
+        std::unique_ptr<RenderingDatas> pending_meshes_data = nullptr;
         mutable std::shared_mutex mesh_mutex;
 
         auto clear() noexcept -> void;

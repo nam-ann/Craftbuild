@@ -16,7 +16,7 @@ module;
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/procedural_sky_material.hpp>
 
-module game.world.environment;
+module game.host.client.rendering.environment;
 
 import misc.pos;
 import misc.string;

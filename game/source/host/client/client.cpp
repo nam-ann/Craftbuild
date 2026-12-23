@@ -32,6 +32,7 @@ import game.command;
 import game.host.init;
 import game.host.client.player;
 import game.host.client.texture.atlas_texture;
+import game.host.client.rendering.environment;
 import game.util.logging;
 import game.util.serializing;
 import game.world.block;
@@ -40,7 +41,6 @@ import game.world.block.block_data;
 import game.world.block.normal_blocks;
 import game.world.generation.cave;
 import game.world.generation.biome;
-import game.world.environment;
 import game.world.player_data;
 
 using namespace std::literals;
@@ -87,8 +87,8 @@ namespace craftbuild {
             static auto last_sent_get_player_request = std::chrono::steady_clock::now();
             auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
             
-            if (elapsed >= 1s) {
-                last_sent_get_player_request = std::chrono::steady_clock::now();
+            if (elapsed >= 2s) {
+                last_sent_get_player_request = std::chrono::steady_clock::now() ;
                 send_deque.store({ "Get players data", { player_name } });
             }
         }
@@ -101,7 +101,9 @@ namespace craftbuild {
             static auto last_sent_get_player_request = std::chrono::steady_clock::now();
             auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
             
-            if (elapsed >= 1s) {
+            if (elapsed >= 2s) {
+                last_sent_get_player_request = std::chrono::steady_clock::now();
+
                 auto const lock = std::unique_lock(player_mutex);
                 auto& player_data = world_ptr->players[player_name];
 
@@ -523,14 +525,14 @@ namespace craftbuild {
             : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
         for (auto& chunk_pos : rng) {
-            auto& chunk_render = ref_mesh(chunk_pos.x, chunk_pos.y);
+            auto& chunk_form = ref_mesh(chunk_pos.x, chunk_pos.y);
 
-            auto chunk_data_ptr = std::unique_ptr<RenderDatas>();
+            auto chunk_data_ptr = std::unique_ptr<RenderingDatas>();
             {
-                auto const lock = std::scoped_lock(chunk_render.mesh_mutex);
-                if (not chunk_render.pending_meshes_data) continue;
+                auto const lock = std::scoped_lock(chunk_form.mesh_mutex);
+                if (not chunk_form.pending_meshes_data) continue;
 
-                chunk_data_ptr.swap(chunk_render.pending_meshes_data);
+                chunk_data_ptr.swap(chunk_form.pending_meshes_data);
             }
 
             auto const dx = u64(std::abs(chunk_pos.x - p_cx));
@@ -545,8 +547,8 @@ namespace craftbuild {
 
                 if (data.mesh.is_valid() and data.mesh->get_surface_count() > 0) {
                     {
-                        auto const lock = std::unique_lock(chunk_render.data_mutex);
-                        update_chunk_mesh(chunk_render, chunk_pos, data.mesh->get_mesh(), sub_idx);
+                        auto const lock = std::unique_lock(chunk_form.data_mutex);
+                        update_chunk_mesh(chunk_form, chunk_pos, data.mesh->get_mesh(), sub_idx);
                     }
 
                     if (dx <= simulate_distance and dy <= simulate_distance) {
@@ -563,16 +565,16 @@ namespace craftbuild {
 
                 if (data.complex_instance.empty()) continue;
 
-                auto const lock = std::unique_lock(chunk_render.data_mutex);
+                auto const lock = std::unique_lock(chunk_form.data_mutex);
 
-                if (not chunk_render.mesh_instances[sub_idx]) update_chunk_mesh(chunk_render, chunk_pos, nullptr, sub_idx);
-                if (not chunk_render.dynamic_body) {
-                    chunk_render.dynamic_body = memnew(StaticBody3D);
-                    chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.dynamic_body);
+                if (not chunk_form.mesh_instances[sub_idx]) update_chunk_mesh(chunk_form, chunk_pos, nullptr, sub_idx);
+                if (not chunk_form.dynamic_body) {
+                    chunk_form.dynamic_body = memnew(StaticBody3D);
+                    chunk_form.mesh_instances[sub_idx]->add_child(chunk_form.dynamic_body);
                 }
-                else while (chunk_render.dynamic_body->get_child_count() > 0) {
-                    auto child = chunk_render.dynamic_body->get_child(0);
-                    chunk_render.dynamic_body->remove_child(child);
+                else while (chunk_form.dynamic_body->get_child_count() > 0) {
+                    auto child = chunk_form.dynamic_body->get_child(0);
+                    chunk_form.dynamic_body->remove_child(child);
                     child->queue_free();
                 }
 
@@ -586,7 +588,7 @@ namespace craftbuild {
                     col_shape->set_shape(box);
                     col_shape->set_position(Vector3(inst.local_pos.x + 0.5f, inst.local_pos.y + 0.5f, inst.local_pos.z + 0.5f));
 
-                    chunk_render.dynamic_body->add_child(col_shape);
+                    chunk_form.dynamic_body->add_child(col_shape);
                     grouped_instances[inst.block_id].emplace_back(std::move(inst));
                 }
 
@@ -606,19 +608,19 @@ namespace craftbuild {
                         multimesh->set_instance_transform(i32(i), transform);
                     }
 
-                    if (not chunk_render.multi_mesh_instance) {
-                        chunk_render.multi_mesh_instance = memnew(MultiMeshInstance3D);
-                        chunk_render.mesh_instances[sub_idx]->add_child(chunk_render.multi_mesh_instance);
+                    if (not chunk_form.multi_mesh_instance) {
+                        chunk_form.multi_mesh_instance = memnew(MultiMeshInstance3D);
+                        chunk_form.mesh_instances[sub_idx]->add_child(chunk_form.multi_mesh_instance);
                     }
 
-                    chunk_render.multi_mesh_instance->set_multimesh(multimesh);
+                    chunk_form.multi_mesh_instance->set_multimesh(multimesh);
                 }
             }
 
-            auto const lock = std::unique_lock(chunk_render.data_mutex);
+            auto const lock = std::unique_lock(chunk_form.data_mutex);
 
-            create_chunk_collision(chunk_render, total_collision_faces);
-            create_chunk_occluder(chunk_render, total_occluder_faces);
+            create_chunk_collision(chunk_form, total_collision_faces);
+            create_chunk_occluder(chunk_form, total_occluder_faces);
         }
 
         return chunks_to_upload.size() == MAX_UPLOADS
@@ -626,10 +628,10 @@ namespace craftbuild {
             ? UploadState::REMAIN : UploadState::MORE;
     }
 
-    auto Client::create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
-        if (not chunk_render.mesh_instances[0]) return;
+    auto Client::create_chunk_collision(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void {
+        if (not chunk_form.mesh_instances[0]) return;
         if (collision_faces.size() == 0) {
-            if (chunk_render.collision_shape) chunk_render.collision_shape->set_shape(Ref<ConcavePolygonShape3D>());
+            if (chunk_form.collision_shape) chunk_form.collision_shape->set_shape(Ref<ConcavePolygonShape3D>());
             return;
         }
 
@@ -638,31 +640,31 @@ namespace craftbuild {
             return;
         }
 
-        if (not chunk_render.collision_body) {
-            chunk_render.collision_body = memnew(StaticBody3D);
-            chunk_render.mesh_instances[0]->add_child(chunk_render.collision_body);
+        if (not chunk_form.collision_body) {
+            chunk_form.collision_body = memnew(StaticBody3D);
+            chunk_form.mesh_instances[0]->add_child(chunk_form.collision_body);
         }
 
-        if (not chunk_render.collision_shape) {
-            chunk_render.collision_shape = memnew(CollisionShape3D);
-            chunk_render.collision_body->add_child(chunk_render.collision_shape);
+        if (not chunk_form.collision_shape) {
+            chunk_form.collision_shape = memnew(CollisionShape3D);
+            chunk_form.collision_body->add_child(chunk_form.collision_shape);
         }
 
         auto concave = Ref<ConcavePolygonShape3D>();
         concave.instantiate();
         concave->set_faces(collision_faces);
 
-        chunk_render.collision_shape->set_shape(concave);
+        chunk_form.collision_shape->set_shape(concave);
     }
 
-    auto Client::create_chunk_occluder(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void {
-        if (not chunk_render.mesh_instances[0]) return;
+    auto Client::create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void {
+        if (not chunk_form.mesh_instances[0]) return;
 
         auto const count = collision_faces.size();
         auto const valid_count = count - (count % 3);
 
         if (valid_count <= 0) {
-            if (chunk_render.occluder_instance) chunk_render.occluder_instance->set_occluder(Ref<Occluder3D>());
+            if (chunk_form.occluder_instance) chunk_form.occluder_instance->set_occluder(Ref<Occluder3D>());
             return;
         }
 
@@ -673,27 +675,27 @@ namespace craftbuild {
 
         std::ranges::iota(indices.ptrw(), indices.ptrw() + valid_count, 0qw);
 
-        if (not chunk_render.occluder_instance) {
-            chunk_render.occluder_instance = memnew(OccluderInstance3D);
-            chunk_render.mesh_instances[0]->add_child(chunk_render.occluder_instance);
+        if (not chunk_form.occluder_instance) {
+            chunk_form.occluder_instance = memnew(OccluderInstance3D);
+            chunk_form.mesh_instances[0]->add_child(chunk_form.occluder_instance);
         }
 
         auto occluder = Ref<ArrayOccluder3D>();
         occluder.instantiate();
         occluder->set_arrays(vertices, indices);
 
-        chunk_render.occluder_instance->set_occluder(occluder);
+        chunk_form.occluder_instance->set_occluder(occluder);
     }
 
-    auto Client::update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
-        if (not chunk_render.mesh_instances[submesh_idx]) {
+    auto Client::update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
+        if (not chunk_form.mesh_instances[submesh_idx]) {
             auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
             add_child(mi);
-            chunk_render.mesh_instances[submesh_idx] = mi;
+            chunk_form.mesh_instances[submesh_idx] = mi;
         }
 
-        chunk_render.mesh_instances[submesh_idx]->set_mesh(mesh);
+        chunk_form.mesh_instances[submesh_idx]->set_mesh(mesh);
     }
 
     auto Client::update_distant_chunks() -> void {
@@ -708,7 +710,7 @@ namespace craftbuild {
 
             while (it != chunks.end()) {
                 auto& [chunk_pos, chunk_pair] = *it;
-                auto& [chunk, chunk_render] = chunk_pair;
+                auto& [chunk, chunk_form] = chunk_pair;
 
                 if (not chunk or not chunk->generated.load(std::memory_order::acquire)) {
                     ++it;
@@ -720,8 +722,8 @@ namespace craftbuild {
 
                 if (dx > unload_dist or dy > unload_dist) {
                     {
-                        auto const lock = std::unique_lock(chunk_render.data_mutex);
-                        chunk_render.clear();
+                        auto const lock = std::unique_lock(chunk_form.data_mutex);
+                        chunk_form.clear();
                     }
 
                     it = chunks.erase(it);
@@ -729,15 +731,15 @@ namespace craftbuild {
                 }
 
                 if (dx <= simulate_distance and dy <= simulate_distance) {
-                    auto const lock = std::shared_lock(chunk_render.data_mutex);
+                    auto const lock = std::shared_lock(chunk_form.data_mutex);
 
-                    if (not chunk_render.occluder_instance or not chunk_render.collision_body or not chunk_render.collision_shape) {
+                    if (not chunk_form.occluder_instance or not chunk_form.collision_body or not chunk_form.collision_shape) {
                         chunk->dirty.store(true, std::memory_order::release);
                     }
                 }
                 else if (dx > simplify_dist or dy > simplify_dist) {
-                    auto const lock = std::unique_lock(chunk_render.data_mutex);
-                    chunk_render.simplify();
+                    auto const lock = std::unique_lock(chunk_form.data_mutex);
+                    chunk_form.simplify();
                 }
 
                 ++it;
@@ -774,7 +776,7 @@ namespace craftbuild {
         return chunk;
     }
 
-    auto Client::ref_mesh(i32 cx, i32 cy) -> ChunkRender& {
+    auto Client::ref_mesh(i32 cx, i32 cy) -> ChunkForm& {
         auto const cpos = Pos2D(cx, cy);
 
         std::unique_lock lock(chunks_mutex);

@@ -11,6 +11,8 @@ import game.util.logging;
 using namespace std::literals;
 using namespace godot;
 
+// Almost same as networking.cpp
+
 namespace craftbuild {
 	auto serializing::serialize_chunk(std::ostream& final_os, std::shared_ptr<Chunk> const& chunk_ptr, bool zip) -> void {
         auto const chunk_exists = chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire);

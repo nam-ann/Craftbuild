@@ -3,7 +3,7 @@ module;
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 
-module game.host.client.chunk_render;
+module game.host.client.rendering.chunk;
 
 import misc.raii;
 import misc.string;
@@ -11,13 +11,16 @@ import game.util.logging;
 import game.world.block;
 import game.world.block.block_data;
 
+// Sorry, but I don't really understand what tf is generate_mesh doing, but I still can upgrade it btw
+// Greedy Meshing is easy to understand but code :(
+
 namespace craftbuild {
     constexpr FaceMask::FaceMask() = default;
-    constexpr FaceMask::FaceMask(i32 layer, bool back_face, RenderType render_type) : layer(layer), back_face(back_face), render_type(render_type) {}
+    constexpr FaceMask::FaceMask(i32 layer, bool back_face, RenderingType render_type) : layer(layer), back_face(back_face), render_type(render_type) {}
 
-    constexpr auto FaceMask::operator==(const FaceMask&) const -> bool = default;
+    constexpr auto FaceMask::operator==(FaceMask const&) const -> bool = default;
 
-    auto ChunkRender::clear() noexcept -> void {
+    auto ChunkForm::clear() noexcept -> void {
         try {
             for (auto& mesh_instance : mesh_instances) {
                 if (mesh_instance) mesh_instance->queue_free();
@@ -36,10 +39,10 @@ namespace craftbuild {
             multi_mesh_instance = nullptr;
             dynamic_body = nullptr;
         }
-        catch (...) { log<LogType::ERROR>("Exception occurred while clearing ChunkRender"); }
+        catch (...) { log<LogType::ERROR>("Exception occurred while clearing ChunkForm"); }
     }
 
-    auto ChunkRender::simplify() noexcept -> void {
+    auto ChunkForm::simplify() noexcept -> void {
         try {
             if (collision_body) collision_body->queue_free();
             if (collision_shape) collision_shape->queue_free();
@@ -49,7 +52,7 @@ namespace craftbuild {
             collision_shape = nullptr;
             occluder_instance = nullptr;
         }
-        catch (...) { log<LogType::ERROR>("Exception occurred while simplifying ChunkRender"); }
+        catch (...) { log<LogType::ERROR>("Exception occurred while simplifying ChunkForm"); }
     }
 
     static auto get_submesh_index(u8 y) -> u8 { return std::clamp(y / (Chunk::HEIGHT / 4), 0, 3); }
@@ -68,8 +71,8 @@ namespace craftbuild {
         MeshData transparent_mesh;
     };
 
-    auto ChunkRender::generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> neighbors, std::array<Ref<ShaderMaterial>, 3> mats) -> void {
-        auto chunk_data_ptr = std::make_unique<RenderDatas>();
+    auto ChunkForm::generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> neighbors, std::array<Ref<ShaderMaterial>, 3> mats) -> void {
+        auto chunk_data_ptr = std::make_unique<RenderingDatas>();
         auto& chunk_data = *chunk_data_ptr;
 
         static auto const reserve = [](MeshData& mesh_data) {
@@ -135,17 +138,17 @@ namespace craftbuild {
             return std::tuple(neighbor.get_block(pos), neighbor.get_tag(pos));
         };
 
-        auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderType {
+        auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderingType {
             auto const block = block_n_tag(bx, by, bz);
 
-            if (not block) return RenderType::CUTOUT;
+            if (not block) return RenderingType::CUTOUT;
             auto const [id, tag_ptr] = block.value();
 
-            if (id == AIR) return RenderType::CUTOUT;
-            if (is_complex_block(id)) return RenderType::TRANSPARENT;
+            if (id == AIR) return RenderingType::CUTOUT;
+            if (is_complex_block(id)) return RenderingType::TRANSPARENT;
 
-            return tag_ptr and tag_ptr->contains(CUTOUT) ? RenderType::CUTOUT :
-                   tag_ptr and tag_ptr->contains(TRANSPARENT) ? RenderType::TRANSPARENT : RenderType::OPAQUE;
+            return tag_ptr and tag_ptr->contains(CUTOUT) ? RenderingType::CUTOUT :
+                   tag_ptr and tag_ptr->contains(TRANSPARENT) ? RenderingType::TRANSPARENT : RenderingType::OPAQUE;
         };
 
         auto visible = [AIR, &render_type](Pos3D<i32> current, Pos3D<i32> neighbor) {
@@ -153,12 +156,12 @@ namespace craftbuild {
             auto neigh_type = render_type(neighbor.x, neighbor.y, neighbor.z);
 
             switch (curr_type) {
-            case RenderType::OPAQUE:
-            case RenderType::CUTOUT:
-                return neigh_type != RenderType::OPAQUE;
+            case RenderingType::OPAQUE:
+            case RenderingType::CUTOUT:
+                return neigh_type != RenderingType::OPAQUE;
                 break;
-            case RenderType::TRANSPARENT:
-                return neigh_type != RenderType::OPAQUE and current != neighbor;
+            case RenderingType::TRANSPARENT:
+                return neigh_type != RenderingType::OPAQUE and current != neighbor;
                 break;
             }
 
@@ -191,7 +194,7 @@ namespace craftbuild {
             while (x[d] < dims[d]) {
                 auto const _ = RAII([&x, d] { ++x[d]; });
 
-                std::ranges::fill(mask, FaceMask(-1, false, RenderType::OPAQUE));
+                std::ranges::fill(mask, FaceMask(-1, false, RenderingType::OPAQUE));
 
                 x[v] = 0;
                 while (x[v] < dims[v]) {
@@ -252,8 +255,8 @@ namespace craftbuild {
                         auto& data = chunk_data[s_idx];
                         auto& mesh_data = meshes_data[s_idx];
                         auto& mesh =
-                            current_face.render_type == RenderType::OPAQUE ? mesh_data.opaque_mesh :
-                            current_face.render_type == RenderType::CUTOUT ? mesh_data.cutout_mesh : mesh_data.transparent_mesh;
+                            current_face.render_type == RenderingType::OPAQUE ? mesh_data.opaque_mesh :
+                            current_face.render_type == RenderingType::CUTOUT ? mesh_data.cutout_mesh : mesh_data.transparent_mesh;
 
                         auto const p0 = Pos3D(start[0], start[1], start[2]);
                         auto const p1 = Pos3D(start[0] + du[0], start[1] + du[1], start[2] + du[2]);
@@ -322,7 +325,7 @@ namespace craftbuild {
                         collision_faces.push_back(vertices[vertex_offset + 3]);
                         collision_faces.push_back(vertices[vertex_offset + 2]);
 
-                        if (current_face.render_type == RenderType::OPAQUE) {
+                        if (current_face.render_type == RenderingType::OPAQUE) {
                             occluder_faces.push_back(vertices[vertex_offset]);
                             occluder_faces.push_back(vertices[vertex_offset + 2]);
                             occluder_faces.push_back(vertices[vertex_offset + 1]);
@@ -333,7 +336,7 @@ namespace craftbuild {
 
                         for (auto v_idx : std::views::iota(0, height))
                             for (auto u_idx : std::views::iota(0, width))
-                                mask[i + u_idx + (j + v_idx) * dims[u]] = FaceMask(-1, false, RenderType::OPAQUE);
+                                mask[i + u_idx + (j + v_idx) * dims[u]] = FaceMask(-1, false, RenderingType::OPAQUE);
 
                         i += width;
                     }

@@ -18,9 +18,9 @@ import misc.jthread;
 import game.core;
 import game.util.threading;
 import game.util.networking;
+import game.host.client.rendering.chunk;
 import game.world;
 import game.world.chunk;
-import game.host.client.chunk_render;
 
 using namespace godot;
 
@@ -32,7 +32,7 @@ export namespace craftbuild {
 
         std::stop_source stop_src;
 
-        std::unordered_map<Pos2D<i32>, std::tuple<std::shared_ptr<Chunk>, ChunkRender>> chunks;
+        std::unordered_map<Pos2D<i32>, std::tuple<std::shared_ptr<Chunk>, ChunkForm>> chunks;
         mutable std::shared_mutex chunks_mutex;
 
         std::array<std::vector<Pos2D<i32>>, 4> ready_chunk_queues;
@@ -88,14 +88,14 @@ export namespace craftbuild {
         auto start_scheduler_thread() -> void;
         auto submit_jobs() -> void;
 		auto upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState;
-        auto create_chunk_collision(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void;
-        auto create_chunk_occluder(ChunkRender& chunk_render, PackedVector3Array const& collision_faces) -> void;
-        auto update_chunk_mesh(ChunkRender& chunk_render, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
+        auto create_chunk_collision(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void;
+        auto create_chunk_occluder(ChunkForm& chunk_form, PackedVector3Array const& collision_faces) -> void;
+        auto update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
         auto update_distant_chunks() -> void;
 
         auto get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
         auto get_or_create_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
-        auto ref_mesh(i32 cx, i32 cy) -> ChunkRender&;
+        auto ref_mesh(i32 cx, i32 cy) -> ChunkForm&;
         auto get_global_block_id(i32 wx, i32 wy, i32 wz) -> u32;
         auto set_chunk(std::shared_ptr<Chunk>& chunk, i32 cx, i32 cy) -> void;
         auto set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void;

@@ -1,3 +1,7 @@
+/*
+* You'll never see anyone code like this anywhere else
+* and I don't really love comments, so... good luck
+*/
 
 #include <godot_cpp/classes/engine.hpp>
 
@@ -10,7 +14,7 @@ import game.host.server;
 import game.host.client.player;
 import game.util.logging;
 import game.util.threading;
-import game.world.environment;
+import game.host.client.rendering.environment;
 
 using namespace godot;
 using namespace craftbuild;

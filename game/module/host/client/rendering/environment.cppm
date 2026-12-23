@@ -7,12 +7,14 @@ module;
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/procedural_sky_material.hpp>
 
-export module game.world.environment;
+export module game.host.client.rendering.environment;
 
 import misc.number;
 import game.core;
 
 using namespace godot;
+
+// Will separate soon
 
 export namespace craftbuild {
     class CraftSky final : public WorldEnvironment {
