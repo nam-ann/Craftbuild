@@ -61,13 +61,16 @@ namespace craftbuild {
     }
 
     auto World::connect(std::string_view player_name) -> void {
-        auto const lock = std::unique_lock(player_mutex);
         auto const player_name_str = std::string(player_name);
 
-        online_players[player_name_str];
+        {
+            auto const lock = std::unique_lock(player_mutex);
+            online_players[player_name_str];
+        }
 
         {
-            auto const lock = std::scoped_lock(current_player_mutex);
+            auto const lock1 = std::scoped_lock(current_player_mutex);
+            auto const lock2 = std::shared_lock(player_mutex);
             current_player = online_players.begin();
         }
 
