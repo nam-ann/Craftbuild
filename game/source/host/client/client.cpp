@@ -59,7 +59,6 @@ namespace craftbuild {
             auto const lock = std::unique_lock(player_mutex);
             player_ptr = get_node<Player>("Player");
         }
-        if (not load_userdata()) log<LogType::WARNING>("Userdata file not found.");
 
         sun_form_ptr = get_node<SunForm>("Sun");
 
@@ -180,7 +179,6 @@ namespace craftbuild {
     auto Client::_exit_tree() -> void {
 		stop_src.request_stop();
         loop_cv.notify_all();
-        save_userdata();
     }
 
     auto Client::init_singleplayer() -> void {
@@ -862,56 +860,6 @@ namespace craftbuild {
         auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
         chunk->set_block({ u8(lx), u8(wy), u8(lz) }, block_id);
-    }
-
-    auto Client::save_userdata(std::string_view path) -> void {
-        auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
-        auto const std_path = to_sstring(real_path);
-
-        // Tạo thư mục
-        std::filesystem::create_directories(std::filesystem::path(std_path).parent_path());
-
-        auto ofs = std::ofstream(std_path, std::ios::binary);
-        if (not ofs.is_open()) {
-            log<LogType::ERROR>("Cannot open save file: {}"f(std_path));
-            return;
-        }
-
-        auto const lock = std::shared_lock(player_mutex);
-        if (not player_ptr) return;
-
-        auto const player = static_cast<Player*>(player_ptr);
-
-        ofs.write(reinterpret_cast<char const*>(&full_screen), sizeof full_screen);
-        ofs.write(reinterpret_cast<char const*>(&player->sensitivity), sizeof player->sensitivity);
-        ofs.write(reinterpret_cast<char const*>(&player->mouse_pitch), sizeof player->mouse_pitch);
-        ofs.write(reinterpret_cast<char const*>(&render_distance), sizeof render_distance);
-    }
-
-    auto Client::load_userdata(std::string_view path) -> bool {
-        auto const real_path = ProjectSettings::get_singleton()->globalize_path(to_gstring(path));
-        auto const std_path = to_sstring(real_path);
-
-        auto ifs = std::ifstream(std_path, std::ios::binary);
-        if (not ifs.is_open()) return false;
-
-        {
-            {
-                auto const lock = std::shared_lock(player_mutex);
-                if (not player_ptr) return false;
-            }
-
-            auto const player = static_cast<Player*>(player_ptr);
-
-            auto const lock = std::unique_lock(player_mutex);
-            ifs.read(reinterpret_cast<char*>(&full_screen), sizeof full_screen);
-            ifs.read(reinterpret_cast<char*>(&player->sensitivity), sizeof player->sensitivity);
-            ifs.read(reinterpret_cast<char*>(&player->mouse_pitch), sizeof player->mouse_pitch);
-            ifs.read(reinterpret_cast<char*>(&render_distance), sizeof render_distance);
-        }
-
-		log<LogType::INFO>("Userdata loaded");
-        return true;
     }
 
     auto Client::pause() -> void {

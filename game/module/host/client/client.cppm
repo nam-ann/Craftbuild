@@ -66,8 +66,6 @@ export namespace craftbuild {
         std::condition_variable loop_cv;
         mutable std::mutex loop_mutex;
 
-        bool full_screen = false;
-
         SendDeque send_deque;
         ReceiveQueue receive_queue;
 		std::unique_ptr<World> world_ptr;
@@ -102,9 +100,6 @@ export namespace craftbuild {
         auto get_global_block_id(i32 wx, i32 wy, i32 wz) -> u32;
         auto set_chunk(std::shared_ptr<Chunk>& chunk, i32 cx, i32 cy) -> void;
         auto set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void;
-
-        auto save_userdata(std::string_view path = "user://game/userdata.cbdata") -> void;
-        auto load_userdata(std::string_view path = "user://game/userdata.cbdata") -> bool;
 
         auto pause() -> void;
         auto resume() -> void;
