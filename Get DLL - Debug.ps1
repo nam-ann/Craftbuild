@@ -1,0 +1,1 @@
+copy "C:\C++ files\craftbuild\x64\Debug\craftbuild.dll" "C:\Godot files\craftbuild\assets\bin"

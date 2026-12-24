@@ -20,10 +20,10 @@ size = Vector3(0.6, 2, 0.3)
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_gee14"]
 sky_top_color = Color(0.4, 0.69, 1, 1)
-sky_horizon_color = Color(0.8, 0.94000006, 1, 1)
+sky_horizon_color = Color(0.8, 0.94, 1, 1)
 sky_curve = 0.35
 ground_bottom_color = Color(0.52, 0.64, 0.72, 1)
-ground_horizon_color = Color(0.8, 0.94000006, 1, 1)
+ground_horizon_color = Color(0.8, 0.94, 1, 1)
 ground_curve = 0.1
 sun_angle_max = 14.0
 sun_curve = 0.08
@@ -45,7 +45,7 @@ glow_bloom = 0.05
 glow_blend_mode = 2
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.8, 0.94000006, 1, 1)
+fog_light_color = Color(0.8, 0.94, 1, 1)
 fog_density = 1.0
 fog_sky_affect = 0.0
 fog_depth_begin = 204.8
@@ -181,8 +181,8 @@ offset_right = 257.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="Sun" type="Sun" parent="." unique_id=954182571]
-transform = Transform3D(0.73168886, 0.4750923, -0.4887928, 0, 0.7170848, 0.6969854, 0.6816388, -0.50997645, 0.524683, 0, 0, 0)
+[node name="Sun" type="SunForm" parent="." unique_id=1455975542]
+transform = Transform3D(0.73168886, 0.4885904, -0.47530046, 0, 0.69729084, 0.7167879, 0.6816388, -0.5244657, 0.5101999, 0, 0, 0)
 light_color = Color(1, 0.96, 0.87, 1)
 light_indirect_energy = 0.55
 shadow_enabled = true

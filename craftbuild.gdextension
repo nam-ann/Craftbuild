@@ -1,6 +1,6 @@
 [configuration]
 entry_symbol = "craftbuild_init"
-compatibility_minimum = "4.1"
+compatibility_minimum = "4.8"
 
 [libraries]
 windows.debug.x86_64 = "res://assets/bin/craftbuild.dll"

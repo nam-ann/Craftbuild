@@ -19,6 +19,7 @@ func _ready() -> void:
 	chat_box.visible = false
 	
 	_update_settings()
+	set_player_name(Global.player_name)
 	
 	if (Global.game_type == Global.GameType.SINGLEPLAYER):
 		set_seed_and_world_name(Global.world_seed, Global.world_name)

@@ -4,13 +4,15 @@ enum GameType { SINGLEPLAYER, MULTIPLAYER }
 var game_type: GameType
 
 var zip_world_save: bool
+var player_name: String
 var world_name: String
 var world_seed: int
 var server_socket: String
-var render_distance: int = 32
-var simulate_distance: int = 8
-var sensitivity: float = 0.0043
+var render_distance: int
+var simulate_distance: int
+var sensitivity: float
 
+const userdata_save: String = "user://game/userdata.cfg"
 const world_saves: String = "user://game/saves"
 const server_list: String = "user://game/server_list.json"
 
@@ -48,6 +50,23 @@ func _ready() -> void:
 	dimmer.color = Color(0.0, 0.0, 0.0, 0.55)
 	dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
 	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(userdata_save) != OK: return
+	
+	render_distance = cfg.get_value("game", "render distance", 32)
+	simulate_distance = cfg.get_value("game", "simulate distance", 8)
+	player_name = cfg.get_value("game", "player name", "Guest")
+	sensitivity = cfg.get_value("game", "sensitivity", 0.0043)
+
+func _exit_tree() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	
+	cfg.set_value("game", "render distance", render_distance)
+	cfg.set_value("game", "simulate distance", simulate_distance)
+	cfg.set_value("game", "player name", player_name)
+	cfg.set_value("game", "sensitivity", sensitivity)
+	cfg.save(userdata_save)
 	
 func current_scene() -> Node:
 	if popup_scenes: return popup_scenes[0]
