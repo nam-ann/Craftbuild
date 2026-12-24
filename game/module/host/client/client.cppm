@@ -113,7 +113,8 @@ export namespace craftbuild {
         auto chat(const String msg) -> void;
 
         auto get_player_position() -> Vector3;
-        auto set_seed_and_world_name(i32 seed, const String name) -> void;
+        auto set_seed_and_world_name(i32 seed, String const name) -> void;
+        auto set_player_name(String const name) -> void;
         auto set_simulate_distance(u32 sd) -> void;
         auto set_render_distance(u32 rd) -> void;
         auto set_cpu_sleep_time(u32 stc) -> void;

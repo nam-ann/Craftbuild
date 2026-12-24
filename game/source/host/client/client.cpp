@@ -951,6 +951,7 @@ namespace craftbuild {
         if (world_ptr) world_ptr->set_seed_and_world_name(seed, to_sstring(name));
     }
 
+    auto Client::set_player_name(String const name) -> void { player_name = to_sstring(name); }
     auto Client::set_simulate_distance(u32 sd) -> void { simulate_distance = sd; }
     auto Client::set_render_distance(u32 rd) -> void { render_distance = rd; }
     auto Client::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }
@@ -972,6 +973,7 @@ namespace craftbuild {
         ClassDB::bind_method(D_METHOD("chat", "msg"), &Client::chat);
         ClassDB::bind_method(D_METHOD("get_player_position"), &Client::get_player_position);
         ClassDB::bind_method(D_METHOD("set_seed_and_world_name", "seed", "name"), &Client::set_seed_and_world_name);
+        ClassDB::bind_method(D_METHOD("set_player_name", "name"), &Client::set_player_name);
         ClassDB::bind_method(D_METHOD("set_simulate_distance", "sd"), &Client::set_simulate_distance);
         ClassDB::bind_method(D_METHOD("set_render_distance", "rd"), &Client::set_render_distance);
         ClassDB::bind_method(D_METHOD("set_cpu_sleep_time", "stc"), &Client::set_cpu_sleep_time);
