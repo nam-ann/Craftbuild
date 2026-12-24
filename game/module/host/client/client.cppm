@@ -19,6 +19,7 @@ import game.core;
 import game.util.threading;
 import game.util.networking;
 import game.host.client.rendering.chunk;
+import game.host.client.rendering.environment;
 import game.world;
 import game.world.chunk;
 
@@ -51,6 +52,8 @@ export namespace craftbuild {
 
         Node3D* player_ptr = nullptr;
         mutable std::shared_mutex player_mutex;
+
+        SunForm* sun_form_ptr;
 
         std::atomic<fsize> player_x = 0.0fz;
         std::atomic<fsize> player_y = 0.0fz;

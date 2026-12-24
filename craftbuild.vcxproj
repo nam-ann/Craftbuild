@@ -198,6 +198,7 @@
     <ClCompile Include="game\module\world\block\block_data.cppm" />
     <ClCompile Include="game\module\world\block\redstone.cppm" />
     <ClCompile Include="game\module\util\serializing.cppm" />
+    <ClCompile Include="game\module\world\environment.cppm" />
     <ClCompile Include="game\module\world\world.cppm" />
     <ClCompile Include="game\source\host\client\rendering\chunk.cpp" />
     <ClCompile Include="game\source\host\init.cpp" />
@@ -218,6 +219,7 @@
     <ClCompile Include="game\module\world\generation\cave.cppm" />
     <ClCompile Include="game\source\util\threading.cpp" />
     <ClCompile Include="game\source\util\serializing.cpp" />
+    <ClCompile Include="game\source\world\environment.cpp" />
     <ClCompile Include="game\source\world\world.cpp" />
     <ClCompile Include="game\module\host\client\rendering\environment.cppm" />
     <ClCompile Include="game\module\host\client\texture\atlas_texture.cppm">
@@ -260,6 +262,7 @@
     <ClCompile Include="game\source\world\generation\cave.cpp" />
     <ClCompile Include="game\source\world\chunk.cpp" />
     <ClCompile Include="game\source\world\generation\terrain.cpp" />
+    <ClCompile Include="misc\rgba.cppm" />
     <ClCompile Include="misc\string.cppm" />
   </ItemGroup>
   <ItemGroup>

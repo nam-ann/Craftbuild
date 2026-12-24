@@ -32,7 +32,6 @@ import game.command;
 import game.host.init;
 import game.host.client.player;
 import game.host.client.texture.atlas_texture;
-import game.host.client.rendering.environment;
 import game.util.logging;
 import game.util.serializing;
 import game.world.block;
@@ -62,6 +61,8 @@ namespace craftbuild {
         }
         if (not load_userdata()) log<LogType::WARNING>("Userdata file not found.");
 
+        sun_form_ptr = get_node<SunForm>("Sun");
+
         atlas_texture::build_texture_array();
         setup_voxel_material();
 
@@ -84,33 +85,64 @@ namespace craftbuild {
                 send_deque.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
 
-            static auto last_sent_get_player_request = std::chrono::steady_clock::now();
-            auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
-            
-            if (elapsed >= 2s) {
-                last_sent_get_player_request = std::chrono::steady_clock::now() ;
-                send_deque.store({ "Get players data", { player_name } });
+            {
+                static auto last_sent_get_player_request = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
+
+                if (elapsed >= 2s) {
+                    last_sent_get_player_request = std::chrono::steady_clock::now();
+                    send_deque.store({ "Get players data",{ player_name } });
+                }
+            }
+
+            {
+                static auto last_sent_get_time_request = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_time_request;
+
+                if (elapsed >= 10s) {
+                    last_sent_get_time_request = std::chrono::steady_clock::now();
+                    send_deque.store({ "Get players data",{ player_name } });
+                }
             }
         }
         else {
+            world_ptr->process(delta);
+
             if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
                 last_sent_pos = player_pos;
                 world_ptr->update(player_name, player_pos);
             }
 
-            static auto last_sent_get_player_request = std::chrono::steady_clock::now();
-            auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
-            
-            if (elapsed >= 2s) {
-                last_sent_get_player_request = std::chrono::steady_clock::now();
+            {
+                static auto last_sent_get_player_request = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
 
-                auto const lock = std::unique_lock(player_mutex);
-                auto& player_data = world_ptr->players[player_name];
+                if (elapsed >= 2s) {
+                    last_sent_get_player_request = std::chrono::steady_clock::now();
 
-                auto const player = static_cast<Player*>(player_ptr);
+                    auto const lock = std::unique_lock(player_mutex);
+                    auto& player_data = world_ptr->players[player_name];
 
-                player->hp = player_data.hp;
-                std::memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
+                    auto const player = static_cast<Player*>(player_ptr);
+
+                    player->hp = player_data.hp;
+                    std::memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
+                }
+            }
+
+            if (sun_form_ptr) {
+                static auto last_sent_get_time_request = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_time_request;
+
+                if (elapsed >= 10s) {
+                    auto& sun = world_ptr->sun;
+
+                    sun_form_ptr->day_angle = sun.day_angle;
+                    sun_form_ptr->day_speed = sun.day_speed;
+                    sun_form_ptr->applied_angle = sun.applied_angle;
+
+                    sun_form_ptr->apply_time();
+                }
             }
         }
 
@@ -395,6 +427,15 @@ namespace craftbuild {
                                 player->hp = player_data.hp;
                                 memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
                             }
+                        }
+                    }
+                    else if (message.content == "Time") {
+                        if (sun_form_ptr) {
+                            sun_form_ptr->day_angle = std::stof(message.arguments[0]);
+                            sun_form_ptr->day_speed = std::stof(message.arguments[1]);
+                            sun_form_ptr->applied_angle = std::stof(message.arguments[2]);
+
+                            sun_form_ptr->apply_time();
                         }
                     }
                     else if (message.content == "Chat response") call_deferred("emit_signal", "chat_output", to_gstring(message.arguments[0]));

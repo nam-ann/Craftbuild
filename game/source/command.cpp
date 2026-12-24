@@ -1,14 +1,19 @@
+module;
+
+#include <godot_cpp/core/math.hpp>
+
 module game.command;
 
 import misc.pos;
 import misc.string;
 import game.util.logging;
-import game.host.client.player;
 import game.world;
 import game.world.chunk;
 import game.world.block;
+import game.world.environment;
 
 using namespace std::literals;
+using namespace godot;
 
 namespace craftbuild {
     static inline auto trim(std::string_view str) {
@@ -225,11 +230,10 @@ namespace craftbuild {
     }
 
     auto CommandInterpreter::execute_time(std::vector<std::string> const& args) -> std::string {
-        /*
         if (not world_ptr) return "";
 
-        auto const world_ptr = static_cast<World*>(world_ptr);
-        auto const sun = world_ptr->get_node<Sun>("CraftSky");
+        auto const world = static_cast<World*>(world_ptr);
+        auto& sun = world->sun;
         auto output = ""s;
         
         if (args.size() < 3) {
@@ -241,22 +245,24 @@ namespace craftbuild {
         if (args[1] == "set") {
             try {
                 auto const angle = std::stof(args[2]);
-                sun->set_time(angle);
+                sun.day_angle = angle;
             }
             catch (std::exception const&) {
-                if (args[2] == "morning") sun->set_time(2.78f);
-                else if (args[2] == "day") sun->set_time(3.14f);
-                else if (args[2] == "noon") sun->set_time(4.20f);
-                else if (args[2] == "afternoon") sun->set_time(5.20f);
-                else if (args[2] == "night") sun->set_time(0.0f);
-                else if (args[2] == "midnight") sun->set_time(1.20f);
+                if (args[2] == "morning")        sun.day_angle = 2.78f;
+                else if (args[2] == "day")       sun.day_angle = 3.14f;
+                else if (args[2] == "noon")      sun.day_angle = 4.20f;
+                else if (args[2] == "afternoon") sun.day_angle = 5.20f;
+                else if (args[2] == "night")     sun.day_angle = 0.0f;
+                else if (args[2] == "midnight")  sun.day_angle = 1.20f;
             }
 
             output = "Set time to {}"f(args[2]);
         }
 
+
+        auto const snapped = f32(Math::snapped(sun.day_angle, SUN_ANGLE_STEP));
+        if (snapped != sun.applied_angle) sun.applied_angle = snapped;
+
         return output;
-        */
-        return "";
     }
 }

@@ -38,6 +38,8 @@ namespace craftbuild {
     }
 
     auto Server::_process(f64 delta) -> void {
+        server.process(delta);
+
         if (tcp_server.is_valid() and tcp_server->is_connection_available()) {
             auto client_peer = tcp_server->take_connection();
             if (client_peer.is_valid()) {
@@ -112,6 +114,9 @@ namespace craftbuild {
 
                     server.update(message.arguments[0], pos);
                     client.send_deque.store({ "Updated" });
+                }
+                else if (message.content == "Get time") {
+                    client.send_deque.store({ "Time", { std::to_string(server.sun.day_angle), std::to_string(server.sun.day_speed), std::to_string(server.sun.applied_angle) }});
                 }
                 else client.send_deque.store({ "Invalid message content", { message.content } });
             }

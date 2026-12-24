@@ -177,5 +177,14 @@
     <ClCompile Include="game\source\host\init.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="game\module\world\environment.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="game\source\world\environment.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="misc\rgba.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -47,13 +47,13 @@ namespace craftbuild {
         if (not players.contains(player_name)) return;
 
         {
-            auto const lock = std::unique_lock(player_mutex);
+            auto const lock = std::unique_lock(players_mutex);
             online_players.erase(player_name);
         }
 
         {
             auto const lock1 = std::scoped_lock(current_player_mutex);
-            auto const lock2 = std::shared_lock(player_mutex);
+            auto const lock2 = std::shared_lock(players_mutex);
             current_player = online_players.begin();
         }
 
@@ -64,25 +64,33 @@ namespace craftbuild {
         auto const player_name_str = std::string(player_name);
 
         {
-            auto const lock = std::unique_lock(player_mutex);
+            auto const lock = std::unique_lock(players_mutex);
+            if (online_players.contains(player_name)) return;
             online_players[player_name_str];
         }
 
         {
             auto const lock1 = std::scoped_lock(current_player_mutex);
-            auto const lock2 = std::shared_lock(player_mutex);
+            auto const lock2 = std::shared_lock(players_mutex);
             current_player = online_players.begin();
         }
 
-        if (players.contains(player_name)) return;
-        players[player_name_str] = PlayerData{ .name = player_name_str, .pos = { 0, 0, 0 } };
+        {
+            auto const lock = std::unique_lock(players_mutex);
+            if (players.contains(player_name)) return;
+            players[player_name_str] = PlayerData{ .name = player_name_str, .pos = { 0, 0, 0 } };
+        }
 
         log<LogType::INFO>("Player connected: {}"f(player_name));
     }
 
     auto World::update(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void {
-        auto const lock = std::unique_lock(player_mutex);
+        auto const lock = std::unique_lock(players_mutex);
         players[std::string(player_name)].pos = new_pos;
+    }
+
+    auto World::process(f64 delta) -> void {
+        sun.process(delta);
     }
 
     auto World::start_redstone_thread() -> void {
@@ -109,7 +117,7 @@ namespace craftbuild {
             current_player = online_players.begin();
 
             while (not st.stop_requested()) {
-                if (auto lock = std::shared_lock(player_mutex); online_players.empty()) {
+                if (auto lock = std::shared_lock(players_mutex); online_players.empty()) {
                     lock.unlock();
                     std::this_thread::sleep_for(500ms);
                     continue;
@@ -124,13 +132,13 @@ namespace craftbuild {
                     auto const lock1 = std::scoped_lock(current_player_mutex);
                     auto pos = Pos3D<fsize>();
                     {
-                        auto const lock = std::shared_lock(player_mutex);
+                        auto const lock = std::shared_lock(players_mutex);
                         pos = players[current_player->first].pos;
                     }
 
                     submit_jobs(pos);
 
-                    auto const lock2 = std::shared_lock(player_mutex);
+                    auto const lock2 = std::shared_lock(players_mutex);
                     if (++current_player == online_players.end()) current_player = online_players.begin();
                 }
 
@@ -209,7 +217,7 @@ namespace craftbuild {
         auto os = std::ostringstream();
 
         {
-            auto const lock = std::shared_lock(player_mutex);
+            auto const lock = std::shared_lock(players_mutex);
             auto const player_count = u64(online_players.size());
             os.write(reinterpret_cast<char const*>(&player_count), sizeof(u64));
 
@@ -332,7 +340,7 @@ namespace craftbuild {
         {
             auto const lock = std::shared_lock(chunks_mutex);
             for (auto const& [chunk_pos, _] : chunks) {
-                auto const lock = std::shared_lock(player_mutex);
+                auto const lock = std::shared_lock(players_mutex);
                 for (auto const& [player_name, _] : online_players) {
                     auto& player_pos = players[player_name].pos;
                     auto const dx = u32(std::abs(chunk_pos.x - i32(std::floor(player_pos.x / Chunk::WIDTH))));
@@ -410,7 +418,7 @@ namespace craftbuild {
             ofs.write(reinterpret_cast<char const*>(&seed), sizeof seed);
 
             {
-                auto const lock = std::shared_lock(player_mutex);
+                auto const lock = std::shared_lock(players_mutex);
                 auto const player_count = players.size();
                 ofs.write(reinterpret_cast<char const*>(&player_count), sizeof player_count);
 
@@ -469,7 +477,7 @@ namespace craftbuild {
         ifs.read(reinterpret_cast<char*>(&player_count), sizeof player_count);
 
         {
-            auto const lock = std::unique_lock(player_mutex);
+            auto const lock = std::unique_lock(players_mutex);
             for (auto i : std::views::iota(0uqw, player_count)) {
                 auto player_name = ""s;
                 auto player_name_len = 0uqw;

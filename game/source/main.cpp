@@ -27,7 +27,7 @@ auto initialize_module(ModuleInitializationLevel p_level) -> void {
 
     ClassDB::register_class<Client>();
     ClassDB::register_class<Player>();
-    ClassDB::register_class<Sun>();
+    ClassDB::register_class<SunForm>();
     ClassDB::register_class<CraftSky>();
 }
 

@@ -14,8 +14,6 @@ import game.core;
 
 using namespace godot;
 
-// Will separate soon
-
 export namespace craftbuild {
     class CraftSky final : public WorldEnvironment {
         GDCLASS(CraftSky, WorldEnvironment)
@@ -34,11 +32,12 @@ export namespace craftbuild {
         static auto _bind_methods() -> void {};
     };
 
-    class Sun final : public DirectionalLight3D {
-        GDCLASS(Sun, DirectionalLight3D)
+    class SunForm final : public DirectionalLight3D {
+        GDCLASS(SunForm, DirectionalLight3D)
 
+    public:
         f32 day_angle = -0.8f;
-        f32 day_speed = 0.001f;
+        f32 day_speed = 0.002f;
         f32 applied_angle = -1.0f;
 
         CraftSky* craft_sky = nullptr;
@@ -46,7 +45,6 @@ export namespace craftbuild {
 
         auto apply_time() -> void;
 
-    public:
         auto _ready() -> void override;
         auto _process(f64 delta) -> void override;
 

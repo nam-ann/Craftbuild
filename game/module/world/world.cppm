@@ -17,6 +17,7 @@ import game.core;
 import game.util.threading;
 import game.world.chunk;
 import game.world.player_data;
+import game.world.environment;
 import game.command;
 
 using namespace godot;
@@ -37,8 +38,10 @@ export namespace craftbuild {
         std::unordered_map<std::string, u8, string_hash, std::equal_to<>> online_players;
         decltype(online_players.begin()) current_player;
         CommandInterpreter interpreter;
-        mutable std::shared_mutex player_mutex;
+        mutable std::shared_mutex players_mutex;
         mutable std::mutex current_player_mutex;
+
+        Sun sun;
 
         std::atomic<bool> pausing = true;
         std::atomic<bool> chatting = false;
@@ -60,6 +63,7 @@ export namespace craftbuild {
         auto connect(std::string_view player_name) -> void;
         auto disconnect(std::string_view player_name) -> void;
         auto update(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void;
+        auto process(f64 delta) -> void;
 
         auto start_redstone_thread() -> void;
         auto start_scheduler_thread() -> void;

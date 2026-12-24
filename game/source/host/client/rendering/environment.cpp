@@ -1,7 +1,6 @@
 module;
 
 #include <godot_cpp/core/math.hpp>
-#include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/classes/sky.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -19,13 +18,12 @@ module;
 module game.host.client.rendering.environment;
 
 import misc.pos;
+import misc.rgba;
 import misc.string;
 import game.util.logging;
 
 namespace craftbuild {
-    static constexpr auto SUN_YAW = -0.75f;
-    static constexpr auto SUN_ENERGY = 1.0f;
-    static constexpr auto SUN_ANGLE_STEP = 0.002f;
+    inline constexpr auto SUN_ENERGY = 1.0fz;
     static constexpr auto SUN_TEXTURE = "res://assets/textures/environment/sun.png"fs;
 
     static constexpr auto SKY_ENERGY = 1.0f;
@@ -79,7 +77,7 @@ namespace craftbuild {
         environment->set_sky(sky);
         environment->set_bg_energy_multiplier(BG_ENERGY);
         environment->set_ambient_source(Environment::AMBIENT_SOURCE_SKY);
-        environment->set_ambient_light_color(Color(0.18f, 0.22f, 0.35f));
+        environment->set_ambient_light_color(RGBA(0.18f, 0.22f, 0.35f));
         environment->set_reflection_source(Environment::REFLECTION_SOURCE_SKY);
         environment->set_tonemapper(Environment::TONE_MAPPER_LINEAR);
         environment->set_tonemap_exposure(1.0f);
@@ -135,12 +133,12 @@ namespace craftbuild {
     auto CraftSky::set_time_of_day(f32 sun_height) -> void {
         if (sky_material.is_null() or environment.is_null()) return;
 
-        const auto day = f32(Math::smoothstep(-0.15f, 0.25f, sun_height));
-        const auto dusk = 1.0f - f32(Math::smoothstep(0.0f, 0.35f, f32(Math::abs(sun_height))));
+        auto const day = f32(Math::smoothstep(-0.15f, 0.25f, sun_height));
+        auto const dusk = 1.0f - f32(Math::smoothstep(0.0f, 0.35f, f32(Math::abs(sun_height))));
 
-        const auto top = Color(0.02f, 0.04f, 0.11f).lerp(Color(0.40f, 0.69f, 1.00f), day).lerp(Color(0.50f, 0.52f, 0.84f), dusk * 0.6f);
-        const auto horizon = Color(0.05f, 0.09f, 0.18f).lerp(Color(0.80f, 0.94f, 1.00f), day).lerp(Color(1.00f, 0.66f, 0.48f), dusk * 0.8f);
-        const auto ground = Color(0.02f, 0.03f, 0.06f).lerp(Color(0.52f, 0.64f, 0.72f), day);
+        auto const top = RGBA(0.02f, 0.04f, 0.11f).lerp(RGBA(0.40f, 0.69f, 1.00f), day).lerp(RGBA(0.50f, 0.52f, 0.84f), dusk * 0.6f);
+        auto const horizon = RGBA(0.05f, 0.09f, 0.18f).lerp(RGBA(0.80f, 0.94f, 1.00f), day).lerp(RGBA(1.00f, 0.66f, 0.48f), dusk * 0.8f);
+        auto const ground = RGBA(0.02f, 0.03f, 0.06f).lerp(RGBA(0.52f, 0.64f, 0.72f), day);
 
         sky_material->set_sky_top_color(top);
         sky_material->set_sky_horizon_color(horizon);
@@ -151,15 +149,15 @@ namespace craftbuild {
         environment->set_ambient_light_sky_contribution(Math::lerp(0.4f, 1.0f, day));
         environment->set_ambient_light_energy(Math::lerp(0.6f, 0.4f, day));
 
-        auto const cloud = Color(0.12f, 0.15f, 0.25f).lerp(Color(1.00f, 1.00f, 1.00f), day).lerp(Color(1.00f, 0.74f, 0.62f), dusk * 0.7f);
-        if (cloud_material.is_valid()) cloud_material->set_shader_parameter("cloud_color", cloud);
+        auto const cloud = RGBA(0.12f, 0.15f, 0.25f).lerp(RGBA(1.00f, 1.00f, 1.00f), day).lerp(RGBA(1.00f, 0.74f, 0.62f), dusk * 0.7f);
+        if (cloud_material.is_valid()) cloud_material->set_shader_parameter("cloud_color", Color(cloud));
 
         environment->set_fog_light_color(horizon);
         environment->set_ambient_light_sky_contribution(Math::lerp(0.4f, 1.0f, day));
         environment->set_ambient_light_energy(Math::lerp(0.6f, 0.4f, day));
     }
 
-    auto Sun::_ready() -> void {
+    auto SunForm::_ready() -> void {
         set_param(Light3D::PARAM_INDIRECT_ENERGY, 0.55f);
         set_sky_mode(DirectionalLight3D::SKY_MODE_LIGHT_ONLY);
 
@@ -209,24 +207,24 @@ namespace craftbuild {
         disc->set_surface_override_material(0, mat);
     }
 
-    auto Sun::_process(f64 delta) -> void {
+    auto SunForm::_process(f64 delta) -> void {
         day_angle = Math::fposmod(day_angle + day_speed * f32(delta), f32(MATH_TAU));
 
-        const auto snapped = f32(Math::snapped(day_angle, SUN_ANGLE_STEP));
+        auto const snapped = f32(Math::snapped(day_angle, SUN_ANGLE_STEP));
         if (snapped == applied_angle) return;
 
         applied_angle = snapped;
         apply_time();
     }
 
-    auto Sun::apply_time() -> void {
+    auto SunForm::apply_time() -> void {
         set_rotation(Vector3(applied_angle, SUN_YAW, 0.0f));
 
-        const auto height = f32(-Math::sin(applied_angle));
-        const auto strength = f32(Math::smoothstep(-0.02f, 0.15f, height));
-        const auto noon = f32(Math::smoothstep(0.0f, 0.45f, height));
+        auto const height = f32(-std::sin(applied_angle));
+        auto const strength = f32(Math::smoothstep(-0.02f, 0.15f, height));
+        auto const noon = f32(Math::smoothstep(0.0f, 0.45f, height));
 
-        set_color(Color(1.0f, 0.55f, 0.28f).lerp(Color(1.0f, 0.96f, 0.87f), noon));
+        set_color(RGBA(1.0f, 0.55f, 0.28f).lerp(RGBA(1.0f, 0.96f, 0.87f), noon));
         set_param(Light3D::PARAM_ENERGY, SUN_ENERGY * strength);
         set_shadow(strength > 0.001f);
 
