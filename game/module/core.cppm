@@ -35,7 +35,7 @@ export namespace craftbuild {
 
     inline constexpr auto MATH_PI = 3.1415926535897932384626433833fz;
     inline constexpr auto MATH_TAU = 6.2831853071795864769252867666fz;
-    inline constexpr auto MAXIMUM_CAMERA_ANGLE = 2.0000002384185791015625fz;
+    inline constexpr auto MAXIMUM_CAMERA_ANGLE = 2.001fz;
 
     inline constexpr auto SUN_YAW = -0.75fz;
     inline constexpr auto SUN_ANGLE_STEP = 0.002fz;

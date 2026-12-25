@@ -40,7 +40,7 @@ import game.world.block.block_data;
 import game.world.block.normal_blocks;
 import game.world.generation.cave;
 import game.world.generation.biome;
-import game.world.player_data;
+import game.world.player;
 
 using namespace std::literals;
 
@@ -76,6 +76,7 @@ namespace craftbuild {
         player_y.store(player_pos.y, std::memory_order::relaxed);
         player_z.store(player_pos.z, std::memory_order::relaxed);
 
+        auto const& player_name = static_cast<Player*>(player_ptr)->data.name;
         static auto last_sent_pos = Pos3D<fsize>();
 
         if (not world_ptr) {
@@ -123,9 +124,7 @@ namespace craftbuild {
                     auto& player_data = world_ptr->players[player_name];
 
                     auto const player = static_cast<Player*>(player_ptr);
-
-                    player->hp = player_data.hp;
-                    std::memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
+                    player->data = player_data;
                 }
             }
 
@@ -170,6 +169,10 @@ namespace craftbuild {
 
     auto Client::init_singleplayer() -> void {
         log<LogType::INFO>("Starting world...");
+        if (not player_ptr) return;
+
+        auto const& player_name = static_cast<Player*>(player_ptr)->data.name;
+
         world_ptr = std::make_unique<World>();
         world_ptr->connect(player_name);
 
@@ -229,9 +232,11 @@ namespace craftbuild {
     }
 
     auto Client::start_network_thread() -> void {
-        if (network_thread.joinable()) return;
+        if (network_thread.joinable() or not player_ptr) return;
 
-        auto worker = [this, st = stop_src.get_token()] {
+        auto const& player_name = static_cast<Player*>(player_ptr)->data.name;
+
+        auto worker = [this, &player_name, st = stop_src.get_token()] {
             thread_registry::register_thread("Network");
             log<LogType::INFO>("Network thread started");
 
@@ -409,8 +414,7 @@ namespace craftbuild {
                                 auto player = static_cast<Player*>(player_ptr);
 
                                 auto const lock = std::unique_lock(player_mutex);
-                                player->hp = player_data.hp;
-                                memcpy(&player->hotbar, &player_data.hotbar, sizeof player_data.hotbar);
+                                player->data = player_data;
                             }
                         }
                     }
@@ -915,7 +919,10 @@ namespace craftbuild {
         if (world_ptr) world_ptr->set_seed_and_world_name(seed, to_sstring(name));
     }
 
-    auto Client::set_player_name(String const name) -> void { player_name = to_sstring(name); }
+    auto Client::set_player_name(String const name) -> void {
+        if (player_ptr) static_cast<Player*>(player_ptr)->data.name = to_sstring(name);
+    }
+    
     auto Client::set_simulate_distance(u32 sd) -> void { simulate_distance = sd; }
     auto Client::set_render_distance(u32 rd) -> void { render_distance = rd; }
     auto Client::set_cpu_sleep_time(u32 stc) -> void { cpu_sleep_time = std::chrono::milliseconds(stc); }

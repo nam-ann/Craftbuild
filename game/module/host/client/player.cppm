@@ -2,6 +2,7 @@ module;
 
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/spring_arm3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -15,11 +16,12 @@ import misc.pos;
 import misc.number;
 import game.core;
 import game.world.block;
+import game.world.player;
 
 using namespace godot;
 
 export namespace craftbuild {
-    enum class Gamemode : u8 { SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR };
+    enum class Person : u8 { FIRST, THIRD_FRONT, THIRD_BACK };
 
     class Player final : public CharacterBody3D {
         GDCLASS(Player, CharacterBody3D)
@@ -33,19 +35,18 @@ export namespace craftbuild {
         bool can_fly = false;
         bool jump_was_pressed = false;
         bool running = false;
-        Gamemode gamemode = Gamemode::SURVIVAL;
 
         // Camera
-        Camera3D* camera;
+        Node3D* pivot;
+        SpringArm3D* arm;
+        Camera3D* fp_camera;
+        Camera3D* tp_camera;
         f32 sensitivity = 0.0043f;
         f32 mouse_pitch = 0.0f;
+        Person person = Person::FIRST;
         
         // Gameplay
-        inline static constexpr auto HOTBAR_SIZE = 9ub;
-        std::array<u32, HOTBAR_SIZE> hotbar = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-        u8 selected_slot = 0;
-        std::unordered_map<std::string, i32> inventory;
-        i8 hp = 20;
+        PlayerData data;
 
         // World
         Node3D* client_ptr;

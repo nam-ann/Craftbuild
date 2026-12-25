@@ -47,7 +47,6 @@ export namespace craftbuild {
         Ref<ShaderMaterial> world_transparent_material;
         std::atomic<i32> world_seed = 0;
         std::string world_name = "My World";
-        std::string player_name = "Player";
         std::tuple<String, i32> server_socket = std::tuple(String("127.0.0.1"), 8888);
 
         Node3D* player_ptr = nullptr;

@@ -16,7 +16,7 @@ import misc.jthread;
 import game.core;
 import game.util.threading;
 import game.world.chunk;
-import game.world.player_data;
+import game.world.player;
 import game.world.environment;
 import game.command;
 

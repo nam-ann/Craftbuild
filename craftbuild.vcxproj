@@ -209,7 +209,7 @@
     <ClCompile Include="game\module\command.cppm" />
     <ClCompile Include="game\module\core.cppm" />
     <ClCompile Include="game\module\util\networking.cppm" />
-    <ClCompile Include="game\module\world\player_data.cppm" />
+    <ClCompile Include="game\module\world\player.cppm" />
     <ClCompile Include="game\source\host\client\rendering\environment.cpp" />
     <ClCompile Include="game\source\util\logging.cpp" />
     <ClCompile Include="game\source\util\networking.cpp" />

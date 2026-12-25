@@ -87,7 +87,7 @@
     <ClCompile Include="game\module\world\generation\cave.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\world\player_data.cppm">
+    <ClCompile Include="game\module\world\player.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\source\world\block\block.cpp">

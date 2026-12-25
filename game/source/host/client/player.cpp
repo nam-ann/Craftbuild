@@ -10,6 +10,7 @@ module;
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/spring_arm3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -38,17 +39,21 @@ namespace craftbuild {
 
     auto Player::_ready() -> void {
         // Camera
-        camera = get_node<Camera3D>("Camera");
-        camera->set_position(Vector3(0, 1.8f, 0));
+        pivot = get_node<Node3D>("Head");
+        pivot->set_position(Pos3D(0.0fz, 1.8fz, 0.0fz));
+
+        fp_camera = pivot->get_node<Camera3D>("FPCamera");
+        arm = pivot->get_node<SpringArm3D>("Arm");
+        tp_camera = arm->get_node<Camera3D>("TPCamera");
 
         // Model
         auto model = get_node<MeshInstance3D>("Mesh");
 
         auto box = memnew(BoxMesh);
-        box->set_size(Vector3(0.6f, 2.0f, 0.3f));
+        box->set_size(Pos3D(0.6fz, 2.0fz, 0.3fz));
 
         model->set_mesh(box);
-        model->set_position(Vector3(0, 1.0f, 0));
+        model->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
 
         // Collision
         auto collision = get_node<CollisionShape3D>("Shape");
@@ -58,7 +63,7 @@ namespace craftbuild {
         capsule->set_height(1.8f);
 
         collision->set_shape(capsule);
-        collision->set_position(Vector3(0, 1.0f, 0));
+        collision->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
 
         // Selection box
         selection_box = memnew(MeshInstance3D);
@@ -97,11 +102,29 @@ namespace craftbuild {
         auto const block_pos = Pos3D<fsize>(pos_float.floor());
 
         selection_box->set_position(block_pos + 0.5fz);
+
+        switch (person) {
+        case Person::FIRST:
+            fp_camera->set_current(true);
+            break;
+
+        case Person::THIRD_FRONT:
+            arm->set_length(-2.5f);
+            tp_camera->set_current(true);
+            tp_camera->look_at(get_global_position() + Pos3D(0.0fz, 1.8fz, 0.0fz), Pos3D(0.0fz, 1.0fz, 0.0fz), false);
+            break;
+
+        case Person::THIRD_BACK:
+            arm->set_length(2.5f);
+            tp_camera->set_current(true);
+            tp_camera->look_at(get_global_position() + Pos3D(0.0fz, 1.8fz, 0.0fz), Pos3D(0.0fz, 1.0fz, 0.0fz), false);
+            break;
+        }
     }
 
     auto Player::_physics_process(f64 delta) -> void {
-        if (gamemode == Gamemode::SPECTATOR) return;
-        if (not camera or not client_ptr) return;
+        if (data.gamemode == Gamemode::SPECTATOR) return;
+        if (not pivot or not client_ptr) return;
 
 		auto client = static_cast<Client*>(client_ptr);
         if (client->pausing.load(std::memory_order::relaxed)) return;
@@ -124,8 +147,8 @@ namespace craftbuild {
         running = key_w and (key_ctrl or running);
         auto const current_speed = running ? speed * 2.0f : speed;
 
-        auto forward = -camera->get_global_transform().basis.get_column(2);
-        auto right = camera->get_global_transform().basis.get_column(0);
+        auto forward = -pivot->get_global_transform().basis.get_column(2);
+        auto right = pivot->get_global_transform().basis.get_column(0);
 
         auto forward_input = (key_w ? 1.0f : 0.0f) - (key_s ? 1.0f : 0.0f);
         auto strafe_input = (key_d ? 1.0f : 0.0f) - (key_a ? 1.0f : 0.0f);
@@ -149,12 +172,12 @@ namespace craftbuild {
             if (is_grounded) {
                 if (velocity.y < 0.0f) velocity.y = -0.1f;
                 if (key_space) velocity.y = jump_velocity;
-                if (gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
+                if (data.gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
                     can_fly = true;
                     velocity.y = 0.0f;
                 }
             }
-            else if (gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
+            else if (data.gamemode == Gamemode::CREATIVE and key_space and not jump_was_pressed) {
                 can_fly = true;
                 velocity.y = 0.0f;
             }
@@ -185,19 +208,21 @@ namespace craftbuild {
     }
 
     auto Player::_input(Ref<InputEvent> const& event) -> void {
-        if (not camera or not client_ptr) return;
+        if (not pivot or not client_ptr) return;
 
         auto client = static_cast<Client*>(client_ptr);
         if (client->pausing.load(std::memory_order::relaxed) or client->chatting.load(std::memory_order::relaxed)) return;
 
-        static auto gamemode_toggled = false;
-
         // Mouse look
         if (auto mm = Object::cast_to<InputEventMouseMotion>(event.ptr())) {
             auto rel = mm->get_relative();
-            rotate_y(-rel.x * sensitivity);
-            mouse_pitch = std::clamp(mouse_pitch - rel.y * sensitivity, -MATH_PI / MAXIMUM_CAMERA_ANGLE, MATH_PI / MAXIMUM_CAMERA_ANGLE);
-            camera->set_rotation(Vector3(mouse_pitch, 0, 0));
+
+            constexpr static auto LOW = -MATH_PI / MAXIMUM_CAMERA_ANGLE;
+            constexpr static auto HIG =  MATH_PI / MAXIMUM_CAMERA_ANGLE;
+
+            rotate_y(std::clamp(-rel.x * sensitivity, LOW, HIG));
+            mouse_pitch = std::clamp(mouse_pitch - rel.y * sensitivity, LOW, HIG);
+            pivot->set_rotation(Pos3D(mouse_pitch, 0.0fz, 0.0fz));
         }
 
         // Mouse click/roll
@@ -222,7 +247,7 @@ namespace craftbuild {
                     auto target_block_id = client->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
                     log<LogType::VERBOSE>("Looking at block id: {} at {}"f(target_block_id, block_pos));
 
-                    if (mid and gamemode == Gamemode::CREATIVE) hotbar[selected_slot] = target_block_id;
+                    if (mid and data.gamemode == Gamemode::CREATIVE) data.hotbar[data.selected_slot] = target_block_id;
 
                     if (left or right) {
                         auto AIR = block_registry::get_id("Air");
@@ -271,18 +296,30 @@ namespace craftbuild {
         }
 
         if (auto input = Object::cast_to<InputEventKey>(event.ptr())) {
-            auto is_f3_held = Input::get_singleton()->is_key_pressed(KEY_F3);
+            static auto gamemode_toggled = false;
+            static auto f5_toggled = false;
 
-            if (input->is_pressed() and input->get_keycode() == KEY_F4 and is_f3_held) {
-                if (not gamemode_toggled) {
-                    gamemode = Gamemode((u8(gamemode) + 1) % 4);
-                    log<LogType::INFO>("Changed gamemode to {}"f(i32(gamemode)));
+            if (input->is_pressed()) {
+                auto const keycode = input->get_keycode_with_modifiers();
+
+                if (keycode == (KEY_F4 | KEY_F3) and not gamemode_toggled) {
+                    data.gamemode = Gamemode((u8(data.gamemode) + 1) % 4);
+                    log<LogType::INFO>("Changed gamemode to {}"f(i32(data.gamemode)));
                     can_fly = false;
                     gamemode_toggled = true;
                 }
+                else if (keycode == KEY_F5 and not f5_toggled) {
+                    person = Person((u8(person) + 1) % 3);
+
+                    log<LogType::INFO>("Changed camera to {}"f(i32(data.gamemode)));
+                    f5_toggled = true;
+                }
             }
-            else if (not input->is_pressed() and input->get_keycode() == KEY_F4) gamemode_toggled = false;
-            if (gamemode == Gamemode::SPECTATOR) can_fly = true;
+            else {
+                gamemode_toggled = false;
+                f5_toggled = false;
+            }
+            if (data.gamemode == Gamemode::SPECTATOR) can_fly = true;
         }
 
         for (auto i : std::views::iota(0, 9)) {
@@ -337,14 +374,16 @@ namespace craftbuild {
     }
 
     auto Player::raycast_block(fsize max_distance) -> Dictionary {
-        if (not camera) return Dictionary();
+        if (not pivot) return Dictionary();
+
+        auto const camera = pivot->get_viewport()->get_camera_3d();
 
         auto screen_center = camera->get_viewport()->get_visible_rect().get_center();
         auto origin = camera->project_ray_origin(screen_center);
         auto direction = camera->project_ray_normal(screen_center);
         auto end = origin + direction * max_distance;
 
-        auto space_state = camera->get_world_3d()->get_direct_space_state();
+        auto space_state = pivot->get_world_3d()->get_direct_space_state();
         auto query = PhysicsRayQueryParameters3D::create(origin, end);
 
         query->set_collision_mask(1); 
@@ -363,16 +402,16 @@ namespace craftbuild {
     }
 
     auto Player::cycle_hotbar(i16 dir) -> void {
-        selected_slot = (selected_slot + dir + HOTBAR_SIZE) % HOTBAR_SIZE;
-        log<LogType::INFO>("Selected slot: {}"f(selected_slot + 1));
+        data.selected_slot = (data.selected_slot + dir + PlayerData::HOTBAR_SIZE) % PlayerData::HOTBAR_SIZE;
+        log<LogType::INFO>("Selected slot: {}"f(data.selected_slot + 1));
     }
 
     void Player::select_slot(u8 slot) {
-        selected_slot = slot;
+        data.selected_slot = slot;
     }
 
     u32 Player::get_selected_block_id() const {
-        return hotbar[selected_slot];
+        return data.hotbar[data.selected_slot];
     }
 
     void Player::save_data(std::ostream& os) {
@@ -382,9 +421,9 @@ namespace craftbuild {
         os.write(reinterpret_cast<char const*>(&is_grounded), sizeof(bool));
         os.write(reinterpret_cast<char const*>(&can_fly), sizeof(bool));
         os.write(reinterpret_cast<char const*>(&running), sizeof(bool));
-        os.write(reinterpret_cast<char const*>(&gamemode), sizeof(Gamemode));
-        os.write(reinterpret_cast<char const*>(&hotbar), sizeof(u32) * HOTBAR_SIZE);
-        os.write(reinterpret_cast<char const*>(&selected_slot), sizeof(u8));
+        os.write(reinterpret_cast<char const*>(&data.gamemode), sizeof(Gamemode));
+        os.write(reinterpret_cast<char const*>(&data.hotbar), sizeof(u32) * PlayerData::HOTBAR_SIZE);
+        os.write(reinterpret_cast<char const*>(&data.selected_slot), sizeof(u8));
     }
 
     void Player::load_data(std::istream& is) {
@@ -394,9 +433,9 @@ namespace craftbuild {
         is.read(reinterpret_cast<char*>(&is_grounded), sizeof(bool));
         is.read(reinterpret_cast<char*>(&can_fly), sizeof(bool));
         is.read(reinterpret_cast<char*>(&running), sizeof(bool));
-        is.read(reinterpret_cast<char*>(&gamemode), sizeof(Gamemode));
-        is.read(reinterpret_cast<char*>(&hotbar), sizeof(u32) * HOTBAR_SIZE);
-        is.read(reinterpret_cast<char*>(&selected_slot), sizeof(u8));
+        is.read(reinterpret_cast<char*>(&data.gamemode), sizeof(Gamemode));
+        is.read(reinterpret_cast<char*>(&data.hotbar), sizeof(u32) * PlayerData::HOTBAR_SIZE);
+        is.read(reinterpret_cast<char*>(&data.selected_slot), sizeof(u8));
     }
 
     void Player::_bind_methods() {}

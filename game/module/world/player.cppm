@@ -1,4 +1,4 @@
-export module game.world.player_data;
+export module game.world.player;
 
 import misc.pos;
 import misc.string;
@@ -6,6 +6,8 @@ import misc.number;
 import game.core;
 
 export namespace craftbuild {
+    enum class Gamemode : u8 { SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR };
+
     struct PlayerData final {
         std::string name;
         Pos3D<fsize> pos;
@@ -15,5 +17,7 @@ export namespace craftbuild {
         u8 selected_slot = 0;
         std::unordered_map<std::string, i32> inventory;
         i8 hp = 20;
+
+        Gamemode gamemode = Gamemode::SURVIVAL;
     };
 }
