@@ -481,8 +481,22 @@ namespace craftbuild {
             };
         }
 
+        static auto cv = std::condition_variable();
+        auto busy = false;
+
         auto process_cell = [&](i32 x, i32 z) {
             auto const chunk_pos = Pos2D(px + x, pz + z);
+
+            {
+                auto const lock = std::scoped_lock(pending_jobs_mutex);
+
+                if (pending_mesh_jobs.size() >= 32) {
+                    busy = true;
+                    return;
+                }
+                if (pending_mesh_jobs.contains(chunk_pos)) return;
+            }
+
             auto chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
 
             if (not chunk_ptr) return;
@@ -494,7 +508,6 @@ namespace craftbuild {
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
-                if (pending_mesh_jobs.contains(chunk_pos)) return;
                 pending_mesh_jobs.insert(chunk_pos);
             }
 
@@ -520,21 +533,37 @@ namespace craftbuild {
                     auto const lock = std::scoped_lock(pending_jobs_mutex);
                     pending_mesh_jobs.erase(chunk.chunk_pos);
                 }
-            });
 
-            std::this_thread::sleep_for(10ms);
+                cv.notify_one();
+                std::this_thread::sleep_for(10ms);
+            });
         };
 
-        process_cell(0, 0);
+        auto check = [&] {
+            if (not busy) return;
 
-        for (auto r : std::views::iota(1dw, i32(render_distance) + 1)) {
+            auto lock = std::unique_lock(pending_jobs_mutex);
+            cv.wait(lock, [&] { return pending_mesh_jobs.size() < 32; });
+            busy = false;
+        };
+
+        constexpr static auto rng = [] consteval {
+            constexpr static auto r = std::views::iota(-1b, 1b);
+            return std::views::cartesian_product(r, r);
+        }();
+
+        for (auto r : std::views::iota(2dw, i32(render_distance) + 1)) {
+            for (auto [x, z] : rng) {
+                process_cell(x, z); check();
+            }
+
             for (auto x : std::views::iota(-r, r + 1)) {
-                process_cell(x, -r);
-                process_cell(x, r);
+                process_cell(x, -r); check();
+                process_cell(x,  r); check();
             }
             for (auto z : std::views::iota(-r + 1, r)) {
-                process_cell(-r, z);
-                process_cell(r, z);
+                process_cell(-r, z); check();
+                process_cell( r, z); check();
             }
         }
     }

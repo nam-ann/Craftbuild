@@ -161,13 +161,18 @@ namespace craftbuild {
 
         auto process_cell = [&](i32 cx, i32 cy) {
             auto chunk_pos = Pos2D<i32>(px + cx, pz + cy);
+
+            {
+                auto const lock = std::scoped_lock(pending_jobs_mutex);
+                if (pending_terrain_jobs.size() >= 32 or pending_terrain_jobs.contains(chunk_pos)) return;
+            }
+
             auto chunk_ptr = get_or_load_or_create_chunk(chunk_pos.x, chunk_pos.y);
 
             if (chunk_ptr->generated.load(std::memory_order::acquire)) return;
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
-                if (pending_terrain_jobs.contains(chunk_pos)) return;
                 pending_terrain_jobs.insert(chunk_pos);
             }
 
@@ -194,9 +199,9 @@ namespace craftbuild {
                     auto const lock = std::scoped_lock(pending_jobs_mutex);
                     pending_terrain_jobs.erase(chunk.chunk_pos);
                 }
-            });
 
-            std::this_thread::sleep_for(10ms);
+                std::this_thread::sleep_for(10ms);
+            });
         };
 
         process_cell(0, 0);

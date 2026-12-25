@@ -254,11 +254,16 @@ namespace craftbuild {
                 else if (args[2] == "afternoon") sun.day_angle = 5.20f;
                 else if (args[2] == "night")     sun.day_angle = 0.0f;
                 else if (args[2] == "midnight")  sun.day_angle = 1.20f;
+                else {
+                    output = "Invalid date time";
+                    goto EXIT;
+                }
             }
 
             output = "Set time to {}"f(args[2]);
         }
 
+    EXIT:
 
         auto const snapped = f32(Math::snapped(sun.day_angle, SUN_ANGLE_STEP));
         if (snapped != sun.applied_angle) sun.applied_angle = snapped;
