@@ -11,6 +11,7 @@ export module game.host.client.rendering.environment;
 
 import misc.number;
 import game.core;
+import game.world.environment;
 
 using namespace godot;
 
@@ -36,9 +37,7 @@ export namespace craftbuild {
         GDCLASS(SunForm, DirectionalLight3D)
 
     public:
-        f32 day_angle = -0.8f;
-        f32 day_speed = 0.002f;
-        f32 applied_angle = -1.0f;
+        Sun sun;
 
         CraftSky* craft_sky = nullptr;
         MeshInstance3D* disc = nullptr;

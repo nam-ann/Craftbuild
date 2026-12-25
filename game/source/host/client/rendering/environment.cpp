@@ -208,19 +208,14 @@ namespace craftbuild {
     }
 
     auto SunForm::_process(f64 delta) -> void {
-        day_angle = Math::fposmod(day_angle + day_speed * f32(delta), f32(MATH_TAU));
-
-        auto const snapped = f32(Math::snapped(day_angle, SUN_ANGLE_STEP));
-        if (snapped == applied_angle) return;
-
-        applied_angle = snapped;
+        sun.process(delta);
         apply_time();
     }
 
     auto SunForm::apply_time() -> void {
-        set_rotation(Vector3(applied_angle, SUN_YAW, 0.0f));
+        set_rotation(Vector3(sun.applied_angle, SUN_YAW, 0.0f));
 
-        auto const height = f32(-std::sin(applied_angle));
+        auto const height = f32(-std::sin(sun.applied_angle));
         auto const strength = f32(Math::smoothstep(-0.02f, 0.15f, height));
         auto const noon = f32(Math::smoothstep(0.0f, 0.45f, height));
 

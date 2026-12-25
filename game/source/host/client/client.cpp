@@ -79,7 +79,7 @@ namespace craftbuild {
         static auto last_sent_pos = Pos3D<fsize>();
 
         if (not world_ptr) {
-            if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
+            if (player_pos.distance_squared_to(last_sent_pos) > 0.01fz * 0.01fz) {
                 last_sent_pos = player_pos;
                 send_deque.store({ "Update player pos", { player_name, std::to_string(player_pos.x), std::to_string(player_pos.y), std::to_string(player_pos.z)} });
             }
@@ -107,7 +107,7 @@ namespace craftbuild {
         else {
             world_ptr->process(delta);
 
-            if (player_pos - last_sent_pos > Pos3D(0.01fz, 0.01fz, 0.01fz)) {
+            if (player_pos.distance_squared_to(last_sent_pos) > 0.01fz * 0.01fz) {
                 last_sent_pos = player_pos;
                 world_ptr->update(player_name, player_pos);
             }
@@ -129,20 +129,7 @@ namespace craftbuild {
                 }
             }
 
-            if (sun_form_ptr) {
-                static auto last_sent_get_time_request = std::chrono::steady_clock::now();
-                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_time_request;
-
-                if (elapsed >= 10s) {
-                    auto& sun = world_ptr->sun;
-
-                    sun_form_ptr->day_angle = sun.day_angle;
-                    sun_form_ptr->day_speed = sun.day_speed;
-                    sun_form_ptr->applied_angle = sun.applied_angle;
-
-                    sun_form_ptr->apply_time();
-                }
-            }
+            if (sun_form_ptr) sun_form_ptr->sun = world_ptr->sun;
         }
 
         static auto deferred_chunks = std::vector<Pos2D<i32>>{};
@@ -429,9 +416,9 @@ namespace craftbuild {
                     }
                     else if (message.content == "Time") {
                         if (sun_form_ptr) {
-                            sun_form_ptr->day_angle = std::stof(message.arguments[0]);
-                            sun_form_ptr->day_speed = std::stof(message.arguments[1]);
-                            sun_form_ptr->applied_angle = std::stof(message.arguments[2]);
+                            sun_form_ptr->sun.day_angle = std::stof(message.arguments[0]);
+                            sun_form_ptr->sun.day_speed = std::stof(message.arguments[1]);
+                            sun_form_ptr->sun.applied_angle = std::stof(message.arguments[2]);
 
                             sun_form_ptr->apply_time();
                         }
@@ -533,9 +520,9 @@ namespace craftbuild {
                     auto const lock = std::scoped_lock(pending_jobs_mutex);
                     pending_mesh_jobs.erase(chunk.chunk_pos);
                 }
-
-                std::this_thread::sleep_for(10ms);
             });
+
+            std::this_thread::sleep_for(10ms);
         };
 
         process_cell(0, 0);

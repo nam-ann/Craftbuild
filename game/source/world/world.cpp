@@ -194,9 +194,9 @@ namespace craftbuild {
                     auto const lock = std::scoped_lock(pending_jobs_mutex);
                     pending_terrain_jobs.erase(chunk.chunk_pos);
                 }
-
-                std::this_thread::sleep_for(10ms);
             });
+
+            std::this_thread::sleep_for(10ms);
         };
 
         process_cell(0, 0);
