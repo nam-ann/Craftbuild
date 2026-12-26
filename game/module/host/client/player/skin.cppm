@@ -4,7 +4,7 @@ module;
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 
-export module game.host.client.skin_management;
+export module game.host.client.player.skin;
 
 import std;
 import game.host.client.player;

@@ -18,7 +18,7 @@
     <ClCompile Include="game\source\host\client\client.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\host\client\player.cpp">
+    <ClCompile Include="game\source\host\client\player\player.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\world\block\block.cppm">
@@ -30,7 +30,7 @@
     <ClCompile Include="game\module\host\client\client.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\host\client\player.cppm">
+    <ClCompile Include="game\module\host\client\player\player.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
     <ClCompile Include="game\module\host\client\texture\asset_loader.cppm">
@@ -42,10 +42,10 @@
     <ClCompile Include="game\module\util\logging.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\module\host\client\skin_management.cppm">
+    <ClCompile Include="game\module\host\client\player\skin.cppm">
       <Filter>Header Files</Filter>
     </ClCompile>
-    <ClCompile Include="game\source\host\client\skin_managment.cpp">
+    <ClCompile Include="game\source\host\client\player\skin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="misc\number.cppm">

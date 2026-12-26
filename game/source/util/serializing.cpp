@@ -5,6 +5,7 @@ module;
 
 module game.util.serializing;
 
+import misc.number;
 import misc.string;
 import game.util.logging;
 
@@ -14,6 +15,35 @@ using namespace godot;
 // Almost same as networking.cpp
 
 namespace craftbuild {
+    auto serializing::serialize_positions(std::ostream& os, std::vector<Pos3D<fsize>> const& pos) -> void {
+        auto const size = u64(pos.size());
+        os.write(reinterpret_cast<char const*>(&size), sizeof size);
+        
+        for (auto const& e : pos) {
+            auto const p = Pos3D<f64>(e);
+
+            os.write(reinterpret_cast<char const*>(&p.x), sizeof p.x);
+            os.write(reinterpret_cast<char const*>(&p.y), sizeof p.y);
+            os.write(reinterpret_cast<char const*>(&p.z), sizeof p.z);
+        }
+    }
+
+    auto serializing::deserialize_positions(std::istream& is, std::vector<Pos3D<fsize>>& pos) -> void {
+        auto size = 0uqw;
+        is.read(reinterpret_cast<char*>(&size), sizeof size);
+
+        pos.resize(size);
+        for (auto i : std::views::iota(0uqw, size)) {
+            auto p = Pos3D<f64>();
+
+            is.read(reinterpret_cast<char*>(&p.x), sizeof p.x);
+            is.read(reinterpret_cast<char*>(&p.y), sizeof p.y);
+            is.read(reinterpret_cast<char*>(&p.z), sizeof p.z);
+
+            pos[i] = p;
+        }
+    }
+
 	auto serializing::serialize_chunk(std::ostream& final_os, std::shared_ptr<Chunk> const& chunk_ptr, bool zip) -> void {
         auto const chunk_exists = chunk_ptr and chunk_ptr->generated.load(std::memory_order::acquire);
         final_os.write(reinterpret_cast<char const*>(&chunk_exists), sizeof chunk_exists);

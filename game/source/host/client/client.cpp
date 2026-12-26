@@ -50,6 +50,44 @@ namespace craftbuild {
     static constexpr auto VOXEL_TRANSPARENT_SHADER = "res://assets/shaders/visual_transparent.gdshader"fs;
     static constexpr auto MAX_UPLOADS = 10;
     static constexpr auto NEIGHBOR_OFFSETS = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
+    static constexpr auto LERP_SPEED = 18.0fz;
+    
+    static auto collect_skin_rotations(Node* node, std::vector<Pos3D<fsize>>& out_rots) -> void {
+        auto const count = node->get_child_count();
+
+        for (auto i : std::views::iota(0qw, count)) {
+            auto const child = node->get_child(i);
+            auto const child_3d = Object::cast_to<Node3D>(child);
+
+            if (child_3d) out_rots.push_back(child_3d->get_rotation());
+            if (child->get_child_count() > 0) {
+                collect_skin_rotations(child, out_rots);
+            }
+        }
+    }
+
+    static auto apply_skin_rotations(Node* node, std::vector<Pos3D<fsize>> const& in_rots, usize& index, fsize weight) -> void {
+        auto const count = node->get_child_count();
+
+        for (auto i : std::views::iota(0qw, count)) {
+            if (index >= in_rots.size()) return;
+
+            auto const child = node->get_child(i);
+            auto const child_3d = Object::cast_to<Node3D>(child);
+            if (child_3d) {
+                auto current = child_3d->get_rotation();
+                auto target = in_rots[index++];
+
+                current.x = Math::lerp_angle(current.x, target.x, weight);
+                current.y = Math::lerp_angle(current.y, target.y, weight);
+                current.z = Math::lerp_angle(current.z, target.z, weight);
+                child_3d->set_rotation(current);
+            }
+            if (child->get_child_count() > 0) {
+                apply_skin_rotations(child, in_rots, index, weight);
+            }
+        }
+    }
 
     auto Client::_ready() -> void {
         start_log_thread();
@@ -86,6 +124,23 @@ namespace craftbuild {
             }
 
             {
+                static auto last_sent_player_rotations = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_player_rotations;
+
+                if (elapsed >= 50ms) {
+                    last_sent_player_rotations = std::chrono::steady_clock::now();
+
+                    auto rotations = std::vector<Pos3D<fsize>>{};
+                    collect_skin_rotations(player_ptr, rotations);
+
+                    auto oss = std::ostringstream(std::ios::binary);
+                    serializing::serialize_positions(oss, rotations);
+
+                    send_deque.store({ "Update player rotations", { player_name, oss.str() }});
+                }
+            }
+
+            {
                 static auto last_sent_get_player_request = std::chrono::steady_clock::now();
                 auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
 
@@ -101,7 +156,7 @@ namespace craftbuild {
 
                 if (elapsed >= 10s) {
                     last_sent_get_time_request = std::chrono::steady_clock::now();
-                    send_deque.store({ "Get players data",{ player_name } });
+                    send_deque.store({ "Get time",{ player_name } });
                 }
             }
         }
@@ -110,7 +165,7 @@ namespace craftbuild {
 
             if (player_pos.distance_squared_to(last_sent_pos) > 0.01fz * 0.01fz) {
                 last_sent_pos = player_pos;
-                world_ptr->update(player_name, player_pos);
+                world_ptr->update_pos(player_name, player_pos);
             }
 
             {
@@ -324,7 +379,12 @@ namespace craftbuild {
             requested_chunks.clear();
             start_scheduler_thread();
 
+            auto last_time = std::chrono::steady_clock::now();
+
             while (not stop_src.stop_requested()) {
+                auto const now = std::chrono::steady_clock::now();
+                auto const delta = std::chrono::duration<double>(now - last_time).count();
+
                 send_deque.send(**client_peer);
                 std::ranges::fill(buffer, 0);
 
@@ -387,24 +447,28 @@ namespace craftbuild {
                         requested_chunks.erase({ std::stoi(message.arguments[0]), std::stoi(message.arguments[1]) });
                     }
                     else if (message.content == "Players data") {
-                        auto is = std::istringstream(message.arguments[0], std::ios::binary);
+                        auto iss = std::istringstream(message.arguments[0], std::ios::binary);
 
                         auto player_count = 0uqw;
-                        is.read(reinterpret_cast<char*>(&player_count), sizeof player_count);
+                        iss.read(reinterpret_cast<char*>(&player_count), sizeof player_count);
 
                         for (auto i : std::views::iota(0uqw, player_count)) {
                             auto name_len = 0uqw;
                             auto name = ""s;
                             auto player_data = PlayerData();
 
-                            is.read(reinterpret_cast<char*>(&name_len), sizeof name_len);
+                            iss.read(reinterpret_cast<char*>(&name_len), sizeof name_len);
                             name.resize(name_len);
 
-                            is.read(reinterpret_cast<char*>(name.data()), name_len);
-                            is.read(reinterpret_cast<char*>(&player_data.hp), sizeof player_data.hp);
-                            is.read(reinterpret_cast<char*>(&player_data.pos), sizeof player_data.pos);
-                            is.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof player_data.hotbar);
+                            iss.read(reinterpret_cast<char*>(name.data()), name_len);
+                            iss.read(reinterpret_cast<char*>(&player_data.hp), sizeof player_data.hp);
+                            iss.read(reinterpret_cast<char*>(&player_data.pos), sizeof player_data.pos);
+                            iss.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof player_data.hotbar);
+                            iss.read(reinterpret_cast<char*>(&player_data.gamemode), sizeof player_data.gamemode);
 
+                            serializing::deserialize_positions(iss, player_data.rotations);
+
+                            auto const weight = std::clamp(fsize(delta * LERP_SPEED), 0.0fz, 1.0fz);
                             if (name == player_name) {
                                 {
                                     auto const lock = std::shared_lock(player_mutex);
@@ -415,6 +479,19 @@ namespace craftbuild {
 
                                 auto const lock = std::unique_lock(player_mutex);
                                 player->data = player_data;
+
+                                auto idx = 0uz;
+                                apply_skin_rotations(player, player_data.rotations, idx, weight);
+                            }
+                            else {
+                                auto player = static_cast<Player*>(other_players[name]);
+                                player->data = player_data;
+                                player->other_player = true;
+
+                                auto idx = 0uz;
+                                apply_skin_rotations(player, player_data.rotations, idx, weight);
+
+                                add_child(player);
                             }
                         }
                     }

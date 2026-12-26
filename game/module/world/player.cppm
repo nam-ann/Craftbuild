@@ -19,5 +19,6 @@ export namespace craftbuild {
         i8 hp = 20;
 
         Gamemode gamemode = Gamemode::SURVIVAL;
+        std::vector<Pos3D<fsize>> rotations;
     };
 }

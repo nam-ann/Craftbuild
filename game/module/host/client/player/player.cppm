@@ -31,7 +31,8 @@ export namespace craftbuild {
         fsize speed = 4.0fz;
         fsize gravity = 24.0fz;
         fsize jump_velocity = 8.0fz;
-        bool is_grounded = false;
+        fsize arm_phase = 0.0fz;
+        fsize swing = 0.0fz;
         bool can_fly = false;
         bool jump_was_pressed = false;
         bool running = false;
@@ -41,12 +42,15 @@ export namespace craftbuild {
         SpringArm3D* arm;
         Camera3D* fp_camera;
         Camera3D* tp_camera;
-        f32 sensitivity = 0.0043f;
-        f32 mouse_pitch = 0.0f;
+        fsize sensitivity = 0.0043fz;
+        fsize mouse_pitch = 0.0fz;
+        fsize mouse_yaw = 0.0fz;
+        fsize body_yaw = 0.0fz;
         Person person = Person::FIRST;
         
         // Gameplay
         PlayerData data;
+        bool other_player = false;
 
         // World
         Node3D* client_ptr;

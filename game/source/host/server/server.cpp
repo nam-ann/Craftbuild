@@ -10,6 +10,7 @@ module game.host.server;
 
 import misc.string;
 import game.util.logging;
+import game.util.serializing;
 import game.host.init;
 import game.world.block;
 import game.world.chunk;
@@ -43,6 +44,7 @@ namespace craftbuild {
         if (tcp_server.is_valid() and tcp_server->is_connection_available()) {
             auto client_peer = tcp_server->take_connection();
             if (client_peer.is_valid()) {
+                client_peer->set_no_delay(true);
                 clients[client_peer].ip_addr = "{}:{}"f(client_peer->get_connected_host().utf8(), client_peer->get_connected_port());
                 log<LogType::INFO>("Accepted client: {}"f(clients[client_peer].ip_addr));
             }
@@ -112,7 +114,16 @@ namespace craftbuild {
                         fsize(std::stod(message.arguments[3]))
                     };
 
-                    server.update(message.arguments[0], pos);
+                    server.update_pos(message.arguments[0], pos);
+                    client.send_deque.store({ "Updated" });
+                }
+                else if (message.content == "Update player rotations") {
+                    auto iss = std::istringstream(message.arguments[1], std::ios::binary);
+
+                    auto rot = std::vector<Pos3D<fsize>>{};
+                    serializing::deserialize_positions(iss, rot);
+
+                    server.update_rot(message.arguments[0], rot);
                     client.send_deque.store({ "Updated" });
                 }
                 else if (message.content == "Get time") {

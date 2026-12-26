@@ -62,7 +62,8 @@ export namespace craftbuild {
         ~World();
         auto connect(std::string_view player_name) -> void;
         auto disconnect(std::string_view player_name) -> void;
-        auto update(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void;
+        auto update_pos(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void;
+        auto update_rot(std::string_view player_name, std::vector<Pos3D<fsize>> const& new_rot) -> void;
         auto process(f64 delta) -> void;
 
         auto start_redstone_thread() -> void;

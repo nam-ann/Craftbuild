@@ -84,9 +84,14 @@ namespace craftbuild {
         log<LogType::INFO>("Player connected: {}"f(player_name));
     }
 
-    auto World::update(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void {
+    auto World::update_pos(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void {
         auto const lock = std::unique_lock(players_mutex);
         players[std::string(player_name)].pos = new_pos;
+    }
+
+    auto World::update_rot(std::string_view player_name, std::vector<Pos3D<fsize>> const& new_rot) -> void {
+        auto const lock = std::unique_lock(players_mutex);
+        players[std::string(player_name)].rotations = new_rot;
     }
 
     auto World::process(f64 delta) -> void {
@@ -219,26 +224,29 @@ namespace craftbuild {
     }
 
     auto World::serialize_players() -> std::string {
-        auto os = std::ostringstream();
+        auto oss = std::ostringstream();
 
         {
             auto const lock = std::shared_lock(players_mutex);
             auto const player_count = u64(online_players.size());
-            os.write(reinterpret_cast<char const*>(&player_count), sizeof(u64));
+            oss.write(reinterpret_cast<char const*>(&player_count), sizeof(u64));
 
             for (auto const& [player_name, _] : online_players) {
                 auto const& player_data = players[player_name];
 
                 u64 name_len = player_name.size();
-                os.write(reinterpret_cast<char const*>(&name_len), sizeof name_len);
-                os.write(reinterpret_cast<char const*>(player_name.data()), name_len);
-                os.write(reinterpret_cast<char const*>(&player_data.hp), sizeof player_data.hp);
-                os.write(reinterpret_cast<char const*>(&player_data.pos), sizeof player_data.pos);
-                os.write(reinterpret_cast<char const*>(&player_data.hotbar), sizeof player_data.hotbar);
+                oss.write(reinterpret_cast<char const*>(&name_len), sizeof name_len);
+                oss.write(reinterpret_cast<char const*>(player_name.data()), name_len);
+                oss.write(reinterpret_cast<char const*>(&player_data.hp), sizeof player_data.hp);
+                oss.write(reinterpret_cast<char const*>(&player_data.pos), sizeof player_data.pos);
+                oss.write(reinterpret_cast<char const*>(&player_data.hotbar), sizeof player_data.hotbar);
+                oss.write(reinterpret_cast<char const*>(&player_data.gamemode), sizeof player_data.gamemode);
+
+                serializing::serialize_positions(oss, player_data.rotations);
             }
         }
 
-        return os.str();
+        return oss.str();
     }
 
     auto World::serialize_chunk(i32 cx, i32 cy) -> std::string {

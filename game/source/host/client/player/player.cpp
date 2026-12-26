@@ -8,11 +8,11 @@ module;
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/box_shape3d.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/spring_arm3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
-#include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/character_body3d.hpp>
@@ -30,40 +30,26 @@ module game.host.client.player;
 import misc.string;
 import game.util.logging;
 import game.host.client;
-import game.host.client.skin_management;
-import game.world.chunk;
+import game.host.client.player.skin;
 import game.host.client.texture.atlas_texture;
+import game.world.chunk;
 
 namespace craftbuild {
+    static constexpr auto PIVOT_DEADZONE = 0.785398fz;
     static constexpr auto SELECTION_BOX_SHADER = "res://assets/shaders/selection_box.gdshader"fs;
 
     auto Player::_ready() -> void {
-        // Camera
-        pivot = get_node<Node3D>("Head");
-        pivot->set_position(Pos3D(0.0fz, 1.8fz, 0.0fz));
-
-        fp_camera = pivot->get_node<Camera3D>("FPCamera");
-        arm = pivot->get_node<SpringArm3D>("Arm");
-        tp_camera = arm->get_node<Camera3D>("TPCamera");
-
-        // Model
-        auto model = get_node<MeshInstance3D>("Mesh");
-
-        auto box = memnew(BoxMesh);
-        box->set_size(Pos3D(0.6fz, 2.0fz, 0.3fz));
-
-        model->set_mesh(box);
-        model->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
-
         // Collision
-        auto collision = get_node<CollisionShape3D>("Shape");
+        if (auto collision = get_node<CollisionShape3D>("Shape")) {
+            auto box = memnew(BoxShape3D);
+            box->set_size(Vector3(1.0f, 1.8f, 0.3f));
 
-        auto capsule = memnew(CapsuleShape3D);
-        capsule->set_radius(0.3f);
-        capsule->set_height(1.8f);
+            collision->set_shape(box);
+            collision->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
 
-        collision->set_shape(capsule);
-        collision->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
+            set_collision_layer(0);
+            set_collision_layer_value(2, true);
+        }
 
         // Selection box
         selection_box = memnew(MeshInstance3D);
@@ -77,31 +63,53 @@ namespace craftbuild {
 
         // Load skin
         skin_manager::load_skin(*this, "res://assets/textures/skin/creeper_boy.png");
+
+        // Camera
+        pivot = get_node<Node3D>("Skin/Head");
+
+        fp_camera = get_node<Camera3D>("Camera");
+        fp_camera->set_position(Pos3D(0.0fz, 1.8fz, 0.0fz));
+
+        if (not other_player) {
+            arm = memnew(SpringArm3D);
+            tp_camera = memnew(Camera3D);
+
+            pivot->add_child(arm);
+            arm->add_child(tp_camera);
+        }
+        else {
+            set_physics_process(false);
+            set_process_input(false);
+        }
         
 		// World reference
         client_ptr = Object::cast_to<Client>(get_parent());
+
+        if (not client_ptr) {
+            set_process(false);
+            set_physics_process(false);
+            set_process_input(false);
+        }
 
         log<LogType::INFO>("Player initialized");
     }
 
     auto Player::_process(f64 delta) -> void {
-        if (not client_ptr) return;
-
         hit = raycast_block();
         if (hit.is_empty()) {
             if (selection_box->get_parent() == client_ptr) client_ptr->remove_child(selection_box);
-            return;
         }
+        else {
+            if (selection_box->get_parent() != client_ptr) client_ptr->add_child(selection_box);
 
-        if (selection_box->get_parent() != client_ptr) client_ptr->add_child(selection_box);
+            auto const hit_pos = Vector3(hit["position"]);
+            auto const normal = Vector3(hit["normal"]);
 
-        auto const hit_pos = Vector3(hit["position"]);
-        auto const normal = Vector3(hit["normal"]);
+            auto const pos_float = hit_pos - normal * 0.001fz;
+            auto const block_pos = Pos3D<fsize>(pos_float.floor());
 
-        auto const pos_float = hit_pos - normal * 0.001fz;
-        auto const block_pos = Pos3D<fsize>(pos_float.floor());
-
-        selection_box->set_position(block_pos + 0.5fz);
+            selection_box->set_position(block_pos + 0.5fz);
+        }
 
         switch (person) {
         case Person::FIRST:
@@ -120,11 +128,51 @@ namespace craftbuild {
             tp_camera->look_at(get_global_position() + Pos3D(0.0fz, 1.8fz, 0.0fz), Pos3D(0.0fz, 1.0fz, 0.0fz), false);
             break;
         }
+
+        if (auto skin = get_node<Node3D>("Skin")) {
+            auto const mode = person == Person::FIRST
+                ? GeometryInstance3D::SHADOW_CASTING_SETTING_SHADOWS_ONLY
+                : GeometryInstance3D::SHADOW_CASTING_SETTING_ON;
+
+            auto const vel = get_velocity();
+            auto const h_speed = std::sqrt(vel.x * vel.x + vel.z * vel.z) * 2.0fz;
+
+            arm_phase = fsize(std::fmod(arm_phase + delta * h_speed, MATH_TAU));
+
+            auto const target = std::min(h_speed / fsize(speed), 1.0fz);
+            swing += (target - swing) * f32(1.0 - std::exp(-10.0 * delta));
+
+            auto const angle = MATH_PI * 0.25f * swing * std::cos(arm_phase);
+
+            for (auto j : std::views::iota(0, skin->get_child_count())) {
+                auto const part = Object::cast_to<Node3D>(skin->get_child(j));
+                auto const part_name = to_sstring(part->get_name());
+
+                if (part_name == "LeftArm" or part_name == "RightLeg") {
+                    auto rotate = part->get_rotation();
+
+                    rotate.x = -angle;
+                    part->set_rotation(rotate);
+                }
+                else if (part_name == "RightArm" or part_name == "LeftLeg") {
+                    auto rotate = part->get_rotation();
+
+                    rotate.x = angle;
+                    part->set_rotation(rotate);
+                }
+
+                for (auto i : std::views::iota(0, part->get_child_count())) {
+                    auto layer = Object::cast_to<MeshInstance3D>(part->get_child(i));
+                    if (not layer) continue;
+
+                    layer->set_cast_shadows_setting(mode);
+                }
+            }
+        }
     }
 
     auto Player::_physics_process(f64 delta) -> void {
         if (data.gamemode == Gamemode::SPECTATOR) return;
-        if (not pivot or not client_ptr) return;
 
 		auto client = static_cast<Client*>(client_ptr);
         if (client->pausing.load(std::memory_order::relaxed)) return;
@@ -142,7 +190,7 @@ namespace craftbuild {
         auto const key_s = not chatting and input->is_key_pressed(KEY_S);
         auto const key_a = not chatting and input->is_key_pressed(KEY_A);
 
-        is_grounded = is_on_floor();
+        auto const is_grounded = is_on_floor();
 
         running = key_w and (key_ctrl or running);
         auto const current_speed = running ? speed * 2.0f : speed;
@@ -159,6 +207,17 @@ namespace craftbuild {
 
         auto const accel = is_grounded ? 18.0f : 6.0f;
         auto const decel = is_grounded ? 22.0f : 2.0f;
+
+        if (key_w and not key_s) {
+            body_yaw = fsize(Math::lerp_angle(f64(body_yaw), f64(mouse_yaw), 1.0 - std::exp(-10.0 * delta)));
+
+            auto const offset = fsize(Math::wrapf(mouse_yaw - body_yaw, -MATH_PI, MATH_PI));
+            auto const look = Pos3D(mouse_pitch, offset, 0.0fz);
+
+            set_rotation(Pos3D(0.0fz, body_yaw, 0.0fz));
+            pivot->set_rotation(look);
+            fp_camera->set_rotation(look);
+        }
 
         // Gravity & Jump
         if (not can_fly) {
@@ -208,21 +267,29 @@ namespace craftbuild {
     }
 
     auto Player::_input(Ref<InputEvent> const& event) -> void {
-        if (not pivot or not client_ptr) return;
-
         auto client = static_cast<Client*>(client_ptr);
         if (client->pausing.load(std::memory_order::relaxed) or client->chatting.load(std::memory_order::relaxed)) return;
 
         // Mouse look
         if (auto mm = Object::cast_to<InputEventMouseMotion>(event.ptr())) {
-            auto rel = mm->get_relative();
+            auto const rel = mm->get_relative();
 
-            constexpr static auto LOW = -MATH_PI / MAXIMUM_CAMERA_ANGLE;
-            constexpr static auto HIG =  MATH_PI / MAXIMUM_CAMERA_ANGLE;
+            mouse_pitch = std::clamp(mouse_pitch - rel.y * sensitivity, -MATH_PI / MAXIMUM_CAMERA_ANGLE, MATH_PI / MAXIMUM_CAMERA_ANGLE);
+            mouse_yaw = fsize(Math::wrapf(mouse_yaw - rel.x * sensitivity, -MATH_PI, MATH_PI));
 
-            rotate_y(std::clamp(-rel.x * sensitivity, LOW, HIG));
-            mouse_pitch = std::clamp(mouse_pitch - rel.y * sensitivity, LOW, HIG);
-            pivot->set_rotation(Pos3D(mouse_pitch, 0.0fz, 0.0fz));
+            auto offset = fsize(Math::wrapf(mouse_yaw - body_yaw, -MATH_PI, MATH_PI));
+
+            if (std::abs(offset) > PIVOT_DEADZONE) {
+                auto const clamped = std::clamp(offset, -PIVOT_DEADZONE, PIVOT_DEADZONE);
+                body_yaw = fsize(Math::wrapf(body_yaw + offset - clamped, -MATH_PI, MATH_PI));
+                offset = clamped;
+            }
+
+            set_rotation(Pos3D(0.0fz, body_yaw, 0.0fz));
+
+            auto const rotation = Pos3D(mouse_pitch, offset, 0.0fz);
+            pivot->set_rotation(rotation);
+            fp_camera->set_rotation(rotation);
         }
 
         // Mouse click/roll
@@ -247,7 +314,9 @@ namespace craftbuild {
                     auto target_block_id = client->get_global_block_id(block_pos.x, block_pos.y, block_pos.z);
                     log<LogType::VERBOSE>("Looking at block id: {} at {}"f(target_block_id, block_pos));
 
-                    if (mid and data.gamemode == Gamemode::CREATIVE) data.hotbar[data.selected_slot] = target_block_id;
+                    if (mid and data.gamemode == Gamemode::CREATIVE) {
+                        client->chat(to_gstring("/give {} {}"f(data.name, block_registry::get_name(target_block_id))));
+                    }
 
                     if (left or right) {
                         auto AIR = block_registry::get_id("Air");
@@ -311,7 +380,7 @@ namespace craftbuild {
                 else if (keycode == KEY_F5 and not f5_toggled) {
                     person = Person((u8(person) + 1) % 3);
 
-                    log<LogType::INFO>("Changed camera to {}"f(i32(data.gamemode)));
+                    log<LogType::INFO>("Changed camera to {}"f(i32(person)));
                     f5_toggled = true;
                 }
             }
@@ -418,7 +487,6 @@ namespace craftbuild {
         os.write(reinterpret_cast<char const*>(&speed), sizeof(f32));
         os.write(reinterpret_cast<char const*>(&gravity), sizeof(f32));
         os.write(reinterpret_cast<char const*>(&jump_velocity), sizeof(f32));
-        os.write(reinterpret_cast<char const*>(&is_grounded), sizeof(bool));
         os.write(reinterpret_cast<char const*>(&can_fly), sizeof(bool));
         os.write(reinterpret_cast<char const*>(&running), sizeof(bool));
         os.write(reinterpret_cast<char const*>(&data.gamemode), sizeof(Gamemode));
@@ -430,7 +498,6 @@ namespace craftbuild {
         is.read(reinterpret_cast<char*>(&speed), sizeof(f32));
         is.read(reinterpret_cast<char*>(&gravity), sizeof(f32));
         is.read(reinterpret_cast<char*>(&jump_velocity), sizeof(f32));
-        is.read(reinterpret_cast<char*>(&is_grounded), sizeof(bool));
         is.read(reinterpret_cast<char*>(&can_fly), sizeof(bool));
         is.read(reinterpret_cast<char*>(&running), sizeof(bool));
         is.read(reinterpret_cast<char*>(&data.gamemode), sizeof(Gamemode));

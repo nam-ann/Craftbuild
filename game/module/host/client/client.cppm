@@ -52,6 +52,8 @@ export namespace craftbuild {
         Node3D* player_ptr = nullptr;
         mutable std::shared_mutex player_mutex;
 
+        std::unordered_map<std::string, Node3D*> other_players;
+
         SunForm* sun_form_ptr;
 
         std::atomic<fsize> player_x = 0.0fz;

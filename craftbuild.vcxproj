@@ -213,7 +213,7 @@
     <ClCompile Include="game\source\host\client\rendering\environment.cpp" />
     <ClCompile Include="game\source\util\logging.cpp" />
     <ClCompile Include="game\source\util\networking.cpp" />
-    <ClCompile Include="game\source\host\client\skin_managment.cpp" />
+    <ClCompile Include="game\source\host\client\player\skin.cpp" />
     <ClCompile Include="game\source\host\server\server.cpp" />
     <ClCompile Include="game\module\host\server\server.cppm" />
     <ClCompile Include="game\module\world\generation\cave.cppm" />
@@ -237,10 +237,10 @@
     <ClCompile Include="game\module\util\logging.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\host\client\player.cppm">
+    <ClCompile Include="game\module\host\client\player\player.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="game\module\host\client\skin_management.cppm">
+    <ClCompile Include="game\module\host\client\player\skin.cppm">
       <FileType>Document</FileType>
     </ClCompile>
     <ClCompile Include="game\module\host\client\client.cppm">
@@ -266,7 +266,7 @@
     <ClCompile Include="misc\string.cppm" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="game\source\host\client\player.cpp" />
+    <ClCompile Include="game\source\host\client\player\player.cpp" />
     <ClCompile Include="game\source\host\client\client.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
