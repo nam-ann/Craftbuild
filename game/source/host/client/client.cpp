@@ -581,13 +581,12 @@ namespace craftbuild {
                 get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
                 get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
             };
-            auto& mesh = ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y);
 
-            mesh_pool.enqueue([this, &mesh, mats, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
+            mesh_pool.enqueue([this, mats, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
                 auto& chunk = *chunk_ptr;
 
                 if (not st.stop_requested()) {
-                    mesh.generate_mesh(chunk, neighbors, mats);
+                    ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
 
                     auto const lock = std::scoped_lock(ready_chunk_queues_mutexes[i]);
                     ready_chunk_queues[i].push_back(chunk.chunk_pos);
