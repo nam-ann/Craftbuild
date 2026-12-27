@@ -65,6 +65,6 @@ export namespace craftbuild {
         auto clear() noexcept -> void;
         auto simplify() noexcept -> void;
 
-        auto generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> neighbors, std::array<Ref<ShaderMaterial>, 3> mats) -> void;
+        auto generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> const& neighbors, std::array<Ref<ShaderMaterial>, 3> const& mats) -> void;
     };
 }

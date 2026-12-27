@@ -33,15 +33,44 @@ namespace craftbuild {
         is.read(reinterpret_cast<char*>(&size), sizeof size);
 
         pos.resize(size);
-        for (auto i : std::views::iota(0uqw, size)) {
+        for (auto& e : pos) {
             auto p = Pos3D<f64>();
 
             is.read(reinterpret_cast<char*>(&p.x), sizeof p.x);
             is.read(reinterpret_cast<char*>(&p.y), sizeof p.y);
             is.read(reinterpret_cast<char*>(&p.z), sizeof p.z);
 
-            pos[i] = p;
+            e = p;
         }
+    }
+
+    auto serializing::serialize_player(std::ostream& os, PlayerData const& player) -> void {
+        auto name_len = u64(player.name.size());
+
+        os.write(reinterpret_cast<char const*>(&name_len), sizeof name_len);
+        os.write(reinterpret_cast<char const*>(player.name.data()), name_len);
+
+        os.write(reinterpret_cast<char const*>(&player.hp), sizeof player.hp);
+        os.write(reinterpret_cast<char const*>(&player.pos), sizeof player.pos);
+        os.write(reinterpret_cast<char const*>(&player.hotbar), sizeof player.hotbar);
+        os.write(reinterpret_cast<char const*>(&player.gamemode), sizeof player.gamemode);
+
+        serialize_positions(os, player.rotations);
+    }
+
+    auto serializing::deserialize_player(std::istream& is, PlayerData& player) -> void {
+        auto name_len = 0uqw;
+
+        is.read(reinterpret_cast<char*>(&name_len), sizeof name_len);
+        player.name.resize(name_len);
+
+        is.read(reinterpret_cast<char*>(player.name.data()), name_len);
+        is.read(reinterpret_cast<char*>(&player.hp), sizeof player.hp);
+        is.read(reinterpret_cast<char*>(&player.pos), sizeof player.pos);
+        is.read(reinterpret_cast<char*>(&player.hotbar), sizeof player.hotbar);
+        is.read(reinterpret_cast<char*>(&player.gamemode), sizeof player.gamemode);
+
+        deserialize_positions(is, player.rotations);
     }
 
 	auto serializing::serialize_chunk(std::ostream& final_os, std::shared_ptr<Chunk> const& chunk_ptr, bool zip) -> void {

@@ -21,7 +21,7 @@ import game.world.player;
 using namespace godot;
 
 export namespace craftbuild {
-    enum class Person : u8 { FIRST, THIRD_FRONT, THIRD_BACK };
+    enum class Person : u8 { FIRST, THIRD_BACK, THIRD_FRONT };
 
     class Player final : public CharacterBody3D {
         GDCLASS(Player, CharacterBody3D)

@@ -124,11 +124,11 @@ namespace craftbuild {
             }
 
             {
-                static auto last_sent_player_rotations = std::chrono::steady_clock::now();
-                auto const elapsed = std::chrono::steady_clock::now() - last_sent_player_rotations;
+                static auto last_sent_get_player_request = std::chrono::steady_clock::now();
+                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
 
                 if (elapsed >= 50ms) {
-                    last_sent_player_rotations = std::chrono::steady_clock::now();
+                    last_sent_get_player_request = std::chrono::steady_clock::now();
 
                     auto rotations = std::vector<Pos3D<fsize>>{};
                     collect_skin_rotations(player_ptr, rotations);
@@ -137,16 +137,7 @@ namespace craftbuild {
                     serializing::serialize_positions(oss, rotations);
 
                     send_deque.store({ "Update player rotations", { player_name, oss.str() }});
-                }
-            }
-
-            {
-                static auto last_sent_get_player_request = std::chrono::steady_clock::now();
-                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
-
-                if (elapsed >= 2s) {
-                    last_sent_get_player_request = std::chrono::steady_clock::now();
-                    send_deque.store({ "Get players data",{ player_name } });
+                    send_deque.store({ "Get players data", { player_name } });
                 }
             }
 
@@ -187,6 +178,14 @@ namespace craftbuild {
         }
 
         static auto deferred_chunks = std::vector<Pos2D<i32>>{};
+
+        {
+            auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+            if (not prioritized_chunk_queue.empty()) {
+                deferred_chunks.insert_range(deferred_chunks.begin(), prioritized_chunk_queue);
+                prioritized_chunk_queue.clear();
+            }
+        }
 
         auto const state = upload_meshes(deferred_chunks);
         switch (state) {
@@ -308,6 +307,8 @@ namespace craftbuild {
                 log<LogType::INFO>("Reconnecting to server...");
                 goto RECONNECT;
             }
+
+            client_peer->set_no_delay(true);
 
             while (not stop_src.stop_requested()) {
                 client_peer->poll();
@@ -453,23 +454,12 @@ namespace craftbuild {
                         iss.read(reinterpret_cast<char*>(&player_count), sizeof player_count);
 
                         for (auto i : std::views::iota(0uqw, player_count)) {
-                            auto name_len = 0uqw;
-                            auto name = ""s;
                             auto player_data = PlayerData();
 
-                            iss.read(reinterpret_cast<char*>(&name_len), sizeof name_len);
-                            name.resize(name_len);
-
-                            iss.read(reinterpret_cast<char*>(name.data()), name_len);
-                            iss.read(reinterpret_cast<char*>(&player_data.hp), sizeof player_data.hp);
-                            iss.read(reinterpret_cast<char*>(&player_data.pos), sizeof player_data.pos);
-                            iss.read(reinterpret_cast<char*>(&player_data.hotbar), sizeof player_data.hotbar);
-                            iss.read(reinterpret_cast<char*>(&player_data.gamemode), sizeof player_data.gamemode);
-
-                            serializing::deserialize_positions(iss, player_data.rotations);
+                            serializing::deserialize_player(iss, player_data);
 
                             auto const weight = std::clamp(fsize(delta * LERP_SPEED), 0.0fz, 1.0fz);
-                            if (name == player_name) {
+                            if (player_data.name == player_name) {
                                 {
                                     auto const lock = std::shared_lock(player_mutex);
                                     if (not player_ptr) continue;
@@ -479,19 +469,20 @@ namespace craftbuild {
 
                                 auto const lock = std::unique_lock(player_mutex);
                                 player->data = player_data;
-
-                                auto idx = 0uz;
-                                apply_skin_rotations(player, player_data.rotations, idx, weight);
                             }
                             else {
-                                auto player = static_cast<Player*>(other_players[name]);
+                                auto player = static_cast<Player*>(other_players[player_data.name]);
+                                if (not player) {
+                                    player = memnew(Player);
+                                    player->other_player = true;
+
+                                    add_child(player);
+                                }
+
                                 player->data = player_data;
-                                player->other_player = true;
 
                                 auto idx = 0uz;
                                 apply_skin_rotations(player, player_data.rotations, idx, weight);
-
-                                add_child(player);
                             }
                         }
                     }
@@ -562,28 +553,20 @@ namespace craftbuild {
             };
         }
 
-        static auto cv = std::condition_variable();
-        auto busy = false;
+        auto const mats = std::array{world_opaque_material, world_cutout_material, world_transparent_material};
 
         auto process_cell = [&](i32 x, i32 z) {
             auto const chunk_pos = Pos2D(px + x, pz + z);
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
-
-                if (pending_mesh_jobs.size() >= 32) {
-                    busy = true;
-                    return;
-                }
                 if (pending_mesh_jobs.contains(chunk_pos)) return;
             }
 
-            auto chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
+            auto const chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
 
             if (not chunk_ptr) return;
             auto& chunk = *chunk_ptr;
-
-            set_chunk(chunk_ptr, chunk_pos.x, chunk_pos.y);
 
             if (not chunk.dirty.load(std::memory_order::acquire)) return;
 
@@ -592,19 +575,19 @@ namespace craftbuild {
                 pending_mesh_jobs.insert(chunk_pos);
             }
 
-            mesh_pool.enqueue([this, chunk_ptr, st = stop_src.get_token()](usize i) {
+            auto const neighbors = std::array{
+                get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
+                get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
+                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
+                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
+            };
+            auto& mesh = ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y);
+
+            mesh_pool.enqueue([this, &mesh, mats, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
                 auto& chunk = *chunk_ptr;
 
                 if (not st.stop_requested()) {
-                    auto neighbors = std::array{
-                        get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
-                        get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
-                        get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
-                        get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
-                    };
-
-                    auto const mats = std::array{world_opaque_material, world_cutout_material, world_transparent_material};
-                    ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
+                    mesh.generate_mesh(chunk, neighbors, mats);
 
                     auto const lock = std::scoped_lock(ready_chunk_queues_mutexes[i]);
                     ready_chunk_queues[i].push_back(chunk.chunk_pos);
@@ -615,17 +598,36 @@ namespace craftbuild {
                     pending_mesh_jobs.erase(chunk.chunk_pos);
                 }
 
-                cv.notify_one();
                 std::this_thread::sleep_for(10ms);
             });
         };
 
-        auto check = [&] {
-            if (not busy) return;
+        auto process_prioritized = [&](i32 x, i32 z) {
+            auto const chunk_pos = Pos2D(px + x, pz + z);
 
-            auto lock = std::unique_lock(pending_jobs_mutex);
-            cv.wait(lock, [&] { return pending_mesh_jobs.size() < 32; });
-            busy = false;
+            {
+                auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+                if (std::ranges::contains(prioritized_chunk_queue, chunk_pos)) return;
+            }
+
+            auto const chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
+
+            if (not chunk_ptr) return;
+            auto& chunk = *chunk_ptr;
+
+            if (not chunk.dirty.load(std::memory_order::acquire)) return;
+
+            auto neighbors = std::array{
+                get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
+                get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
+                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
+                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
+            };
+
+            ref_mesh(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
+
+            auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+            prioritized_chunk_queue.push_back(chunk.chunk_pos);
         };
 
         constexpr static auto rng = [] consteval {
@@ -634,17 +636,15 @@ namespace craftbuild {
         }();
 
         for (auto r : std::views::iota(2dw, i32(render_distance) + 1)) {
-            for (auto [x, z] : rng) {
-                process_cell(x, z); check();
-            }
+            for (auto [x, z] : rng) process_prioritized(x, z);
 
             for (auto x : std::views::iota(-r, r + 1)) {
-                process_cell(x, -r); check();
-                process_cell(x,  r); check();
+                process_cell(x, -r);
+                process_cell(x,  r);
             }
             for (auto z : std::views::iota(-r + 1, r)) {
-                process_cell(-r, z); check();
-                process_cell( r, z); check();
+                process_cell(-r, z);
+                process_cell( r, z);
             }
         }
     }

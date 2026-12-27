@@ -36,6 +36,9 @@ export namespace craftbuild {
         std::unordered_map<Pos2D<i32>, std::tuple<std::shared_ptr<Chunk>, ChunkForm>> chunks;
         mutable std::shared_mutex chunks_mutex;
 
+        std::vector<Pos2D<i32>> prioritized_chunk_queue;
+        mutable std::mutex prioritized_chunk_queue_mutex;
+
         std::array<std::vector<Pos2D<i32>>, 4> ready_chunk_queues;
         mutable std::array<std::mutex, 4> ready_chunk_queues_mutexes;
 

@@ -42,7 +42,7 @@ namespace craftbuild {
         // Collision
         if (auto collision = get_node<CollisionShape3D>("Shape")) {
             auto box = memnew(BoxShape3D);
-            box->set_size(Vector3(1.0f, 1.8f, 0.3f));
+            box->set_size(Vector3(0.8f, 1.8f, 0.3f));
 
             collision->set_shape(box);
             collision->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
@@ -67,10 +67,10 @@ namespace craftbuild {
         // Camera
         pivot = get_node<Node3D>("Skin/Head");
 
-        fp_camera = get_node<Camera3D>("Camera");
-        fp_camera->set_position(Pos3D(0.0fz, 1.8fz, 0.0fz));
-
         if (not other_player) {
+            fp_camera = get_node<Camera3D>("Camera");
+            fp_camera->set_position(Pos3D(0.0fz, 1.8fz, 0.0fz));
+
             arm = memnew(SpringArm3D);
             tp_camera = memnew(Camera3D);
 
@@ -96,6 +96,7 @@ namespace craftbuild {
 
     auto Player::_process(f64 delta) -> void {
         hit = raycast_block();
+
         if (hit.is_empty()) {
             if (selection_box->get_parent() == client_ptr) client_ptr->remove_child(selection_box);
         }
@@ -110,6 +111,8 @@ namespace craftbuild {
 
             selection_box->set_position(block_pos + 0.5fz);
         }
+
+        if (other_player) return;
 
         switch (person) {
         case Person::FIRST:
@@ -174,7 +177,7 @@ namespace craftbuild {
     auto Player::_physics_process(f64 delta) -> void {
         if (data.gamemode == Gamemode::SPECTATOR) return;
 
-		auto client = static_cast<Client*>(client_ptr);
+		auto const client = static_cast<Client*>(client_ptr);
         if (client->pausing.load(std::memory_order::relaxed)) return;
 
         auto velocity = get_velocity();

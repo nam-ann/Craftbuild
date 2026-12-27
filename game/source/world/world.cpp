@@ -233,16 +233,7 @@ namespace craftbuild {
 
             for (auto const& [player_name, _] : online_players) {
                 auto const& player_data = players[player_name];
-
-                u64 name_len = player_name.size();
-                oss.write(reinterpret_cast<char const*>(&name_len), sizeof name_len);
-                oss.write(reinterpret_cast<char const*>(player_name.data()), name_len);
-                oss.write(reinterpret_cast<char const*>(&player_data.hp), sizeof player_data.hp);
-                oss.write(reinterpret_cast<char const*>(&player_data.pos), sizeof player_data.pos);
-                oss.write(reinterpret_cast<char const*>(&player_data.hotbar), sizeof player_data.hotbar);
-                oss.write(reinterpret_cast<char const*>(&player_data.gamemode), sizeof player_data.gamemode);
-
-                serializing::serialize_positions(oss, player_data.rotations);
+                serializing::serialize_player(oss, player_data);
             }
         }
 

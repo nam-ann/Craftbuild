@@ -71,44 +71,58 @@ namespace craftbuild {
         MeshData transparent_mesh;
     };
 
-    auto ChunkForm::generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> neighbors, std::array<Ref<ShaderMaterial>, 3> mats) -> void {
+    auto ChunkForm::generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> const& neighbors, std::array<Ref<ShaderMaterial>, 3> const& mats) -> void {
         auto chunk_data_ptr = std::make_unique<RenderingDatas>();
         auto& chunk_data = *chunk_data_ptr;
 
-        static auto const reserve = [](MeshData& mesh_data) {
-            mesh_data.vertices.reserve(1024);
-            mesh_data.normals.reserve(1024);
-            mesh_data.indices.reserve(1536);
-            mesh_data.uvs.reserve(1024);
-            mesh_data.uvs_layer.reserve(1024);
+        thread_local auto meshes_data = std::array<MeshesData, 4>();
+        thread_local auto _ = [&] {
+            static constexpr auto reserve = [](MeshData& mesh_data) {
+                mesh_data.vertices.reserve(1024);
+                mesh_data.normals.reserve(1024);
+                mesh_data.indices.reserve(1536);
+                mesh_data.uvs.reserve(1024);
+                mesh_data.uvs_layer.reserve(1024);
+            };
+
+            for (auto&& [data, mesh] : std::views::zip(chunk_data, meshes_data)) {
+                reserve(mesh.opaque_mesh);
+                reserve(mesh.cutout_mesh);
+                reserve(mesh.transparent_mesh);
+                data.collision_faces.reserve(1536);
+                data.occluder_faces.reserve(1536);
+            }
+            return nullptr;
+        }();
+
+        static constexpr auto clear = [](MeshData& mesh_data) {
+            mesh_data.vertices.clear();
+            mesh_data.normals.clear();
+            mesh_data.indices.clear();
+            mesh_data.uvs.clear();
+            mesh_data.uvs_layer.clear();
         };
 
-        auto meshes_data = std::array<MeshesData, 4>();
-
         for (auto&& [data, mesh] : std::views::zip(chunk_data, meshes_data)) {
-            reserve(mesh.opaque_mesh);
-            reserve(mesh.cutout_mesh);
-            reserve(mesh.transparent_mesh);
-            data.collision_faces.reserve(1536);
-            data.occluder_faces.reserve(1536);
+            clear(mesh.opaque_mesh);
+            clear(mesh.cutout_mesh);
+            clear(mesh.transparent_mesh);
+            data.collision_faces.clear();
+            data.occluder_faces.clear();
         }
 
         auto const AIR = block_registry::get_id("Air");
         auto const CUTOUT = tag_registry::get_id("cutout");
         auto const TRANSPARENT = tag_registry::get_id("transparent");
 
-        auto mutexes_to_lock = std::vector<std::shared_mutex*>{};
-        mutexes_to_lock.reserve(5);
-        mutexes_to_lock.push_back(&data_mutex);
-        for (auto i : std::views::iota(0, 4)) if (neighbors[i]) mutexes_to_lock.push_back(&neighbors[i]->data_mutex);
+        auto mutexes_to_lock = std::array<std::shared_mutex*, 5>{};
+        mutexes_to_lock.back() = &data_mutex;
+        for (auto&& [c, m] : std::views::zip(neighbors, mutexes_to_lock)) if (c) m = &c->data_mutex;
 
         std::ranges::sort(mutexes_to_lock);
 
-        auto const result = std::ranges::unique(mutexes_to_lock);
-        mutexes_to_lock.resize(result.begin() - mutexes_to_lock.begin());
-
-        auto locks = std::vector<std::shared_lock<std::shared_mutex>>{};
-        for (auto* m : mutexes_to_lock) locks.emplace_back(std::shared_lock(*m));
+        auto locks = std::array<std::shared_lock<std::shared_mutex>, 5>{};
+        for (auto&& [l, m] : std::views::zip(locks, mutexes_to_lock)) if (m) l = std::shared_lock(*m);
 
         auto is_complex_block = [this, AIR](u32 id) -> bool {
             return block_registry::get_block(id).get_texture_layer(Face::TOP) == -1;
@@ -179,8 +193,7 @@ namespace craftbuild {
         static constexpr auto front_faces = std::array{Face::RIGHT, Face::TOP,    Face::FRONT};
         static constexpr auto back_faces  = std::array{Face::LEFT,  Face::BOTTOM, Face::BACK};
 
-        auto mask = std::vector<FaceMask>{};
-        mask.resize(Chunk::HEIGHT * Chunk::WIDTH);
+        auto mask = std::array<FaceMask, Chunk::HEIGHT* Chunk::WIDTH>{};
 
         for (auto d : std::views::iota(0, 3)) {
             auto const u = (d + 1) % 3;
@@ -288,50 +301,36 @@ namespace craftbuild {
                         auto vertex_offset = vertices.size();
 
                         if (not current_face.back_face) {
-                            vertices.push_back(p0); vertices.push_back(p1);
-                            vertices.push_back(p2); vertices.push_back(p3);
-
-                            uvs.push_back(get_uv(p0));
-                            uvs.push_back(get_uv(p1));
-                            uvs.push_back(get_uv(p2));
-                            uvs.push_back(get_uv(p3));
+                            vertices.append_range(std::array{p0, p1, p2, p3});
+                            uvs.append_range(std::array{get_uv(p0), get_uv(p1), get_uv(p2), get_uv(p3)});
                         }
                         else {
-                            vertices.push_back(p0); vertices.push_back(p3);
-                            vertices.push_back(p2); vertices.push_back(p1);
-
-                            uvs.push_back(get_uv(p0));
-                            uvs.push_back(get_uv(p3));
-                            uvs.push_back(get_uv(p2));
-                            uvs.push_back(get_uv(p1));
+                            vertices.append_range(std::array{p0, p3, p2, p1});
+                            uvs.append_range(std::array{get_uv(p0), get_uv(p3), get_uv(p2), get_uv(p1)});
                         }
 
                         auto normal = Pos3D(0.0fz, 0.0fz, 0.0fz);
 
                         (d == 0 ? normal.x : d == 1 ? normal.y : normal.z) = current_face.back_face ? -1.0fz : 1.0fz;
 
-                        for (auto n : std::views::iota(0, 4)) normals.push_back(normal);
+                        normals.append_range(std::views::repeat(normal, 4));
+                        uvs_layer.append_range(std::views::repeat(Pos2D(f32(current_face.layer), 0.0f), 4));
 
-                        auto layer_uv = Pos2D(f32(current_face.layer), 0.0f);
-                        for (auto n : std::views::iota(0, 4)) uvs_layer.push_back(layer_uv);
+                        indices.append_range(std::array{
+                            i32(vertex_offset), i32(vertex_offset + 2), i32(vertex_offset + 1),
+                            i32(vertex_offset), i32(vertex_offset + 3), i32(vertex_offset + 2)
+                        });
 
-                        indices.push_back(i32(vertex_offset)); indices.push_back(i32(vertex_offset + 2)); indices.push_back(i32(vertex_offset + 1));
-                        indices.push_back(i32(vertex_offset)); indices.push_back(i32(vertex_offset + 3)); indices.push_back(i32(vertex_offset + 2));
-
-                        collision_faces.push_back(vertices[vertex_offset]);
-                        collision_faces.push_back(vertices[vertex_offset + 2]);
-                        collision_faces.push_back(vertices[vertex_offset + 1]);
-                        collision_faces.push_back(vertices[vertex_offset + 0]);
-                        collision_faces.push_back(vertices[vertex_offset + 3]);
-                        collision_faces.push_back(vertices[vertex_offset + 2]);
+                        collision_faces.append_range(std::array{
+                            vertices[vertex_offset], vertices[vertex_offset + 2], vertices[vertex_offset + 1],
+                            vertices[vertex_offset], vertices[vertex_offset + 3], vertices[vertex_offset + 2]
+                        });
 
                         if (current_face.render_type == RenderingType::OPAQUE) {
-                            occluder_faces.push_back(vertices[vertex_offset]);
-                            occluder_faces.push_back(vertices[vertex_offset + 2]);
-                            occluder_faces.push_back(vertices[vertex_offset + 1]);
-                            occluder_faces.push_back(vertices[vertex_offset + 0]);
-                            occluder_faces.push_back(vertices[vertex_offset + 3]);
-                            occluder_faces.push_back(vertices[vertex_offset + 2]);
+                            occluder_faces.append_range(std::array{
+                                vertices[vertex_offset], vertices[vertex_offset + 2], vertices[vertex_offset + 1],
+                                vertices[vertex_offset], vertices[vertex_offset + 3], vertices[vertex_offset + 2]
+                            });
                         }
 
                         for (auto v_idx : std::views::iota(0, height))
@@ -350,18 +349,18 @@ namespace craftbuild {
                     auto const id = chunk.get_block({ x, y, z });
 
                     if (not is_complex_block(id)) continue;
-                    chunk_data[get_submesh_index(y)].complex_instance.push_back(ComplexBlockInstance(id, { x, y, z }));
+                    chunk_data[get_submesh_index(y)].complex_instance.emplace_back(id, Pos3D(x, y, z));
                 }
             }
         }
 
-        auto vertices = PackedVector3Array();
-        auto normals = PackedVector3Array();
-        auto indices = PackedInt32Array();
-        auto uvs = PackedVector2Array();
-        auto uvs_layer = PackedVector2Array();
+        auto create_array = [](MeshData const& data) -> Array {
+            auto vertices = PackedVector3Array();
+            auto normals = PackedVector3Array();
+            auto indices = PackedInt32Array();
+            auto uvs = PackedVector2Array();
+            auto uvs_layer = PackedVector2Array();
 
-        auto create_array = [&](MeshData const& data) -> Array {
             vertices.resize(data.vertices.size());
             normals.resize(data.normals.size());
             indices.resize(data.indices.size());
@@ -377,11 +376,11 @@ namespace craftbuild {
             auto array = Array();
             array.resize(Mesh::ARRAY_MAX);
 
-            array[Mesh::ARRAY_VERTEX] = vertices;
-            array[Mesh::ARRAY_NORMAL] = normals;
-            array[Mesh::ARRAY_INDEX] = indices;
-            array[Mesh::ARRAY_TEX_UV] = uvs;
-            array[Mesh::ARRAY_TEX_UV2] = uvs_layer;
+            array[Mesh::ARRAY_VERTEX]  = std::move(vertices);
+            array[Mesh::ARRAY_NORMAL]  = std::move(normals);
+            array[Mesh::ARRAY_INDEX]   = std::move(indices);
+            array[Mesh::ARRAY_TEX_UV]  = std::move(uvs);
+            array[Mesh::ARRAY_TEX_UV2] = std::move(uvs_layer);
 
             return array;
         };
