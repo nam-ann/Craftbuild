@@ -29,12 +29,8 @@ export namespace craftbuild {
 
     struct RenderingData final {
         Ref<ImporterMesh> mesh;
-        std::vector<Pos3D<fsize>> collision_faces;
-        std::vector<Pos3D<fsize>> occluder_faces;
         std::vector<ComplexBlockInstance> complex_instance;
     };
-
-    using RenderingDatas = std::array<RenderingData, 4>;
 
     enum class RenderingType : u8 { OPAQUE, CUTOUT, TRANSPARENT };
 
@@ -49,8 +45,15 @@ export namespace craftbuild {
         constexpr auto operator==(FaceMask const& other) const -> bool;
     };
 
+    struct GeometryData {
+        std::vector<Pos3D<fsize>> collision_faces;
+        std::vector<Pos3D<fsize>> occluder_faces;
+
+        auto swap(GeometryData& other) noexcept -> void;
+    };
+
     struct ChunkForm final {
-        std::array<MeshInstance3D*, 4> mesh_instances;
+        std::array<MeshInstance3D*, 4> mesh_instances = {};
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
         OccluderInstance3D* occluder_instance = nullptr;
@@ -59,8 +62,11 @@ export namespace craftbuild {
         StaticBody3D* dynamic_body = nullptr;
         mutable std::shared_mutex data_mutex;
 
-        std::unique_ptr<RenderingDatas> pending_meshes_data = nullptr;
-        mutable std::shared_mutex mesh_mutex;
+        GeometryData geometry_data;
+        mutable std::mutex geometry_mutex;
+
+        std::vector<RenderingData> pending_rendering_datas;
+        mutable std::mutex rendering_mutex;
 
         auto clear() noexcept -> void;
         auto simplify() noexcept -> void;
