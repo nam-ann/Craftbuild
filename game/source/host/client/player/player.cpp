@@ -318,7 +318,7 @@ namespace craftbuild {
                     log<LogType::VERBOSE>("Looking at block id: {} at {}"f(target_block_id, block_pos));
 
                     if (mid and data.gamemode == Gamemode::CREATIVE) {
-                        client->chat(to_gstring("/give {} {}"f(data.name, block_registry::get_name(target_block_id))));
+                        client->chat(to_gstring("/give {} '{}'"f(data.name, block_registry::get_name(target_block_id))));
                     }
 
                     if (left or right) {
@@ -375,8 +375,7 @@ namespace craftbuild {
                 auto const keycode = input->get_keycode_with_modifiers();
 
                 if (keycode == (KEY_F4 | KEY_F3) and not gamemode_toggled) {
-                    data.gamemode = Gamemode((u8(data.gamemode) + 1) % 4);
-                    log<LogType::INFO>("Changed gamemode to {}"f(i32(data.gamemode)));
+                    client->chat(to_gstring("/gamemode {} {}"f(data.name, (u8(data.gamemode) + 1) % 4)));
                     can_fly = false;
                     gamemode_toggled = true;
                 }

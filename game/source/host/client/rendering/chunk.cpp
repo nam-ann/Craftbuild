@@ -400,9 +400,9 @@ namespace craftbuild {
 
             data.mesh.instantiate();
 
-            for (auto& mesh : { opaque_mesh, cutout_mesh, transparent_mesh }) {
-                if (mesh.vertices.empty()) continue;
-                data.mesh->add_surface(Mesh::PRIMITIVE_TRIANGLES, create_array(mesh), {}, {}, mats[0]);
+            for (auto&& [part, mat] : std::views::zip(std::array{ &opaque_mesh, &cutout_mesh, &transparent_mesh }, mats)) {
+                if (part->vertices.empty()) continue;
+                data.mesh->add_surface(Mesh::PRIMITIVE_TRIANGLES, create_array(*part), {}, {}, mat);
             }
         }
 

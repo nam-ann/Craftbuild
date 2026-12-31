@@ -37,13 +37,13 @@ export namespace craftbuild {
         mutable std::shared_mutex chunks_mutex;
 
         std::vector<Pos2D<i32>> to_simulate_chunk_queue;
-        mutable std::mutex to_simulate_chunk_queue_mutex;
+        mutable std::mutex to_simulate_chunk_mutex;
 
         std::vector<Pos2D<i32>> prioritized_chunk_queue;
-        mutable std::mutex prioritized_chunk_queue_mutex;
+        mutable std::mutex prioritized_chunk_mutex;
 
         std::array<std::vector<Pos2D<i32>>, 4> ready_chunk_queues;
-        mutable std::array<std::mutex, 4> ready_chunk_queues_mutexes;
+        mutable std::array<std::mutex, 4> ready_chunk_mutexes;
 
         std::unordered_set<Pos2D<i32>> requested_chunks;
         mutable std::mutex requested_chunks_mutex;

@@ -160,18 +160,15 @@ namespace craftbuild {
             }
 
             {
-                static auto last_sent_get_player_request = std::chrono::steady_clock::now();
-                auto const elapsed = std::chrono::steady_clock::now() - last_sent_get_player_request;
+                auto const& player_data = [&] -> decltype(auto) {
+                    auto const lock = std::shared_lock(world_ptr->players_mutex);
+                    return world_ptr->players[player_name];
+                }();
 
-                if (elapsed >= 2s) {
-                    last_sent_get_player_request = std::chrono::steady_clock::now();
+                auto const lock = std::unique_lock(player_mutex);
 
-                    auto const lock = std::unique_lock(player_mutex);
-                    auto& player_data = world_ptr->players[player_name];
-
-                    auto const player = static_cast<Player*>(player_ptr);
-                    player->data = player_data;
-                }
+                auto const player = static_cast<Player*>(player_ptr);
+                player->data = player_data;
             }
 
             if (sun_form_ptr) sun_form_ptr->sun = world_ptr->sun;
@@ -180,7 +177,7 @@ namespace craftbuild {
         auto to_simulate_chunk = std::vector<Pos2D<i32>>{};
 
         {
-            auto const lock = std::scoped_lock(to_simulate_chunk_queue_mutex);
+            auto const lock = std::scoped_lock(to_simulate_chunk_mutex);
             to_simulate_chunk.swap(to_simulate_chunk_queue);
         }
 
@@ -195,7 +192,7 @@ namespace craftbuild {
         auto prioritized_chunk = std::vector<Pos2D<i32>>{};
 
         {
-            auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+            auto const lock = std::scoped_lock(prioritized_chunk_mutex);
             prioritized_chunk.swap(prioritized_chunk_queue);
         }
 
@@ -213,7 +210,7 @@ namespace craftbuild {
             return;
         }
 
-        for (auto&& [queue, mutex] : std::views::zip(ready_chunk_queues, ready_chunk_queues_mutexes)) {
+        for (auto&& [queue, mutex] : std::views::zip(ready_chunk_queues, ready_chunk_mutexes)) {
             auto chunks_to_upload = std::vector<Pos2D<i32>>{};
             {
                 auto const lock = std::scoped_lock(mutex);
@@ -246,8 +243,15 @@ namespace craftbuild {
         world_ptr->connect(player_name);
 
         {
+            auto const& player_data = [&] -> decltype(auto) {
+                auto const lock = std::shared_lock(world_ptr->players_mutex);
+                return world_ptr->players[player_name];
+            }();
+
             auto const lock = std::unique_lock(player_mutex);
-            player_ptr->set_global_position(world_ptr->players[player_name].pos);
+
+            auto const player = static_cast<Player*>(player_ptr);
+            player->data = player_data;
         }
 
         start_scheduler_thread();
@@ -597,13 +601,15 @@ namespace craftbuild {
                 get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
             };
 
-            mesh_pool.enqueue([this, mats, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
+            auto& form = ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y);
+
+            mesh_pool.enqueue([this, mats, &form, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
                 auto& chunk = *chunk_ptr;
 
                 if (not st.stop_requested()) {
-                    ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
+                    form.generate_mesh(chunk, neighbors, mats);
 
-                    auto const lock = std::scoped_lock(ready_chunk_queues_mutexes[i]);
+                    auto const lock = std::scoped_lock(ready_chunk_mutexes[i]);
                     ready_chunk_queues[i].push_back(chunk.chunk_pos);
                 }
 
@@ -620,7 +626,7 @@ namespace craftbuild {
             auto const chunk_pos = Pos2D(px + x, pz + z);
 
             {
-                auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+                auto const lock = std::scoped_lock(prioritized_chunk_mutex);
                 if (std::ranges::contains(prioritized_chunk_queue, chunk_pos)) return;
             }
 
@@ -640,7 +646,7 @@ namespace craftbuild {
 
             ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
 
-            auto const lock = std::scoped_lock(prioritized_chunk_queue_mutex);
+            auto const lock = std::scoped_lock(prioritized_chunk_mutex);
             prioritized_chunk_queue.push_back(chunk.chunk_pos);
         };
 
@@ -747,10 +753,12 @@ namespace craftbuild {
                 }
             }
 
-            auto const lock = std::unique_lock(chunk_form.data_mutex);
+            if (dx <= simulate_distance and dy <= simulate_distance) {
+                auto const lock = std::unique_lock(chunk_form.data_mutex);
 
-            upload_chunk_collision(chunk_form);
-            upload_chunk_occluder(chunk_form);
+                upload_chunk_collision(chunk_form);
+                upload_chunk_occluder(chunk_form);
+            }
         }
 
         return chunks_to_upload.size() == MAX_UPLOADS
@@ -863,6 +871,14 @@ namespace craftbuild {
 
                 if (dx > unload_dist or dy > unload_dist) {
                     {
+                        auto const lock = std::scoped_lock(pending_jobs_mutex);
+                        if (pending_mesh_jobs.contains(chunk_pos)) {
+                            ++it;
+                            continue;
+                        }
+                    }
+
+                    {
                         auto const lock = std::unique_lock(chunk_form.data_mutex);
                         chunk_form.clear();
                     }
@@ -875,8 +891,8 @@ namespace craftbuild {
                     auto const lock = std::shared_lock(chunk_form.data_mutex);
 
                     if (not chunk_form.occluder_instance or not chunk_form.collision_body or not chunk_form.collision_shape) {
-                        auto const lock = std::scoped_lock(to_simulate_chunk_queue_mutex);
-                        to_simulate_chunk_queue.emplace_back(dx, dy);
+                        auto const lock = std::scoped_lock(to_simulate_chunk_mutex);
+                        to_simulate_chunk_queue.push_back(chunk_pos);
                     }
                 }
                 else if (dx > simplify_dist or dy > simplify_dist) {

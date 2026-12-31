@@ -31,6 +31,7 @@ namespace craftbuild {
 
         for (auto c : input) {
             switch (c) {
+            case '\'':
             case '"':
                 in_quotes = not in_quotes;
 
@@ -72,6 +73,7 @@ namespace craftbuild {
         else if (parts[0] == "fill") return execute_fill(parts);
         else if (parts[0] == "give") return execute_give(parts);
         else if (parts[0] == "time") return execute_time(parts);
+        else if (parts[0] == "gamemode") return execute_gamemode(parts);
         else {
             auto const output ="Invalid command: {}"f(parts[0]);
             log<LogType::ERROR>(output);
@@ -244,8 +246,7 @@ namespace craftbuild {
 
         if (args[1] == "set") {
             try {
-                auto const angle = std::stof(args[2]);
-                sun.day_angle = angle;
+                sun.day_angle = std::stof(args[2]);
             }
             catch (std::exception const&) {
                 if (args[2] == "morning")        sun.day_angle = 2.78f;
@@ -256,18 +257,54 @@ namespace craftbuild {
                 else if (args[2] == "midnight")  sun.day_angle = 1.20f;
                 else {
                     output = "Invalid date time";
-                    goto EXIT;
+                    log<LogType::ERROR>(output);
+                    return output;
                 }
             }
 
+            auto const snapped = f32(Math::snapped(sun.day_angle, SUN_ANGLE_STEP));
+            if (snapped != sun.applied_angle) sun.applied_angle = snapped;
+
             output = "Set time to {}"f(args[2]);
         }
+        else output = "Invalid command arguments";
 
-    EXIT:
+        log<LogType::ERROR>(output);
+        return output;
+    }
 
-        auto const snapped = f32(Math::snapped(sun.day_angle, SUN_ANGLE_STEP));
-        if (snapped != sun.applied_angle) sun.applied_angle = snapped;
+    auto CommandInterpreter::execute_gamemode(std::vector<std::string> const& args) -> std::string {
+        if (not world_ptr) return "";
 
+        auto const world = static_cast<World*>(world_ptr);
+        auto output = ""s;
+
+        if (args.size() < 3) {
+            output = "Must fill atleast (player_name gamemode)";
+            log<LogType::ERROR>(output);
+            return output;
+        }
+
+        auto& player = world->players[args[1]];
+
+        try {
+            player.gamemode = Gamemode(std::stoi(args[2]) % 4);
+        }
+        catch (std::exception const&) {
+            if (args[2] == "creative")       player.gamemode = Gamemode::CREATIVE;
+            else if (args[2] == "survival")  player.gamemode = Gamemode::SURVIVAL;
+            else if (args[2] == "adventure") player.gamemode = Gamemode::ADVENTURE;
+            else if (args[2] == "spectator") player.gamemode = Gamemode::SPECTATOR;
+            else {
+                output = "Invalid gamemode";
+                log<LogType::ERROR>(output);
+                return output;
+            }
+        }
+
+        output = "Changed gamemode to {}"f(args[2]);
+
+        log<LogType::ERROR>(output);
         return output;
     }
 }

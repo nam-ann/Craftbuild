@@ -426,13 +426,8 @@ namespace craftbuild {
                 auto const player_count = players.size();
                 ofs.write(reinterpret_cast<char const*>(&player_count), sizeof player_count);
 
-                for (auto const& [player_name, player_data] : players) {
-                    auto const player_name_len = player_name.size();
-                    ofs.write(reinterpret_cast<char const*>(&player_name_len), sizeof player_name_len);
-                    ofs.write(reinterpret_cast<char const*>(player_name.data()), player_name_len);
-                    ofs.write(reinterpret_cast<char const*>(&player_data.hp), sizeof player_data.hp);
-                    ofs.write(reinterpret_cast<char const*>(&player_data.pos), sizeof player_data.pos);
-                    ofs.write(reinterpret_cast<char const*>(&player_data.hotbar), sizeof player_data.hotbar);
+                for (auto const& [_, player_data] : players) {
+                    serializing::serialize_player(ofs, player_data);
                 }
             }
         }
@@ -483,18 +478,11 @@ namespace craftbuild {
         {
             auto const lock = std::unique_lock(players_mutex);
             for (auto i : std::views::iota(0uqw, player_count)) {
-                auto player_name = ""s;
-                auto player_name_len = 0uqw;
+                auto player_data = PlayerData();
 
-                ifs.read(reinterpret_cast<char*>(&player_name_len), sizeof player_name_len);
-                player_name.resize(player_name_len);
-                ifs.read(reinterpret_cast<char*>(player_name.data()), player_name_len);
+                serializing::deserialize_player(ifs, player_data);
 
-                auto& player = players[player_name];
-
-                ifs.read(reinterpret_cast<char*>(&player.hp), sizeof player.hp);
-                ifs.read(reinterpret_cast<char*>(&player.pos), sizeof player.pos);
-                ifs.read(reinterpret_cast<char*>(&player.hotbar), sizeof player.hotbar);
+                players[player_data.name] = player_data;
             }
         }
 
