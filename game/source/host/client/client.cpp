@@ -154,24 +154,31 @@ namespace craftbuild {
         else {
             world_ptr->process(delta);
 
-            if (player_pos.distance_squared_to(last_sent_pos) > 0.01fz * 0.01fz) {
-                last_sent_pos = player_pos;
-                world_ptr->update_pos(player_name, player_pos);
+            static auto last_update = std::chrono::steady_clock::now();
+            auto const elapsed = std::chrono::steady_clock::now() - last_update;
+
+            if (elapsed >= 50ms) {
+                last_update = std::chrono::steady_clock::now();
+
+                if (player_pos.distance_squared_to(last_sent_pos) > 0.01fz * 0.01fz) {
+                    last_sent_pos = player_pos;
+                    world_ptr->update_pos(player_name, player_pos);
+                }
+
+                {
+                    auto const& player_data = [&] -> decltype(auto) {
+                        auto const lock = std::shared_lock(world_ptr->players_mutex);
+                        return world_ptr->players[player_name];
+                        }();
+
+                    auto const lock = std::unique_lock(player_mutex);
+
+                    auto const player = static_cast<Player*>(player_ptr);
+                    player->data = player_data;
+                }
+
+                if (sun_form_ptr) sun_form_ptr->sun = world_ptr->sun;
             }
-
-            {
-                auto const& player_data = [&] -> decltype(auto) {
-                    auto const lock = std::shared_lock(world_ptr->players_mutex);
-                    return world_ptr->players[player_name];
-                }();
-
-                auto const lock = std::unique_lock(player_mutex);
-
-                auto const player = static_cast<Player*>(player_ptr);
-                player->data = player_data;
-            }
-
-            if (sun_form_ptr) sun_form_ptr->sun = world_ptr->sun;
         }
 
         auto to_simulate_chunk = std::vector<Pos2D<i32>>{};
