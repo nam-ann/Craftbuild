@@ -165,8 +165,6 @@ namespace craftbuild {
                     return world_ptr->players[player_name];
                 }();
 
-                player_ptr->set_global_position(player_data.pos);
-
                 auto const lock = std::unique_lock(player_mutex);
 
                 auto const player = static_cast<Player*>(player_ptr);

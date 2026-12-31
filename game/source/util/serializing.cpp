@@ -54,6 +54,7 @@ namespace craftbuild {
         os.write(reinterpret_cast<char const*>(&player.pos), sizeof player.pos);
         os.write(reinterpret_cast<char const*>(&player.hotbar), sizeof player.hotbar);
         os.write(reinterpret_cast<char const*>(&player.gamemode), sizeof player.gamemode);
+        os.write(reinterpret_cast<char const*>(&player.selected_slot), sizeof player.selected_slot);
 
         serialize_positions(os, player.rotations);
     }
@@ -69,6 +70,7 @@ namespace craftbuild {
         is.read(reinterpret_cast<char*>(&player.pos), sizeof player.pos);
         is.read(reinterpret_cast<char*>(&player.hotbar), sizeof player.hotbar);
         is.read(reinterpret_cast<char*>(&player.gamemode), sizeof player.gamemode);
+        is.read(reinterpret_cast<char*>(&player.selected_slot), sizeof player.selected_slot);
 
         deserialize_positions(is, player.rotations);
     }
