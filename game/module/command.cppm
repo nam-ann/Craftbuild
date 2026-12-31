@@ -17,6 +17,7 @@ export namespace craftbuild {
         auto execute_fill(std::vector<std::string> const& args) -> std::string;
         auto execute_give(std::vector<std::string> const& args) -> std::string;
         auto execute_time(std::vector<std::string> const& args) -> std::string;
+        auto execute_slot(std::vector<std::string> const& args) -> std::string;
         auto execute_gamemode(std::vector<std::string> const& args) -> std::string;
     };
 }

@@ -73,6 +73,7 @@ namespace craftbuild {
         else if (parts[0] == "fill") return execute_fill(parts);
         else if (parts[0] == "give") return execute_give(parts);
         else if (parts[0] == "time") return execute_time(parts);
+        else if (parts[0] == "slot") return execute_slot(parts);
         else if (parts[0] == "gamemode") return execute_gamemode(parts);
         else {
             auto const output ="Invalid command: {}"f(parts[0]);
@@ -267,9 +268,44 @@ namespace craftbuild {
 
             output = "Set time to {}"f(args[2]);
         }
-        else output = "Invalid command arguments";
+        else {
+            output = "Invalid command arguments";
+            log<LogType::ERROR>(output);
+            return output;
+        }
 
-        log<LogType::ERROR>(output);
+        log<LogType::INFO>(output);
+        return output;
+    }
+
+    auto CommandInterpreter::execute_slot(std::vector<std::string> const& args) -> std::string {
+        if (not world_ptr) return "";
+
+        auto const world = static_cast<World*>(world_ptr);
+        auto output = ""s;
+
+        if (args.size() < 3) {
+            output = "Must fill atleast (player_name slot)";
+            log<LogType::ERROR>(output);
+            return output;
+        }
+
+        auto& player = world->players[args[1]];
+
+        try {
+            player.selected_slot = std::stoi(args[2]) % PlayerData::HOTBAR_SIZE;
+        }
+        catch (std::exception const&) {
+            output = "Invalid slot";
+            log<LogType::ERROR>(output);
+            return output;
+        }
+
+        auto const block = block_registry::get_name(player.hotbar[player.selected_slot]);
+
+        output = "Selected slot {}: {}"f(player.selected_slot, block);
+        log<LogType::INFO>(output);
+
         return output;
     }
 
@@ -304,7 +340,7 @@ namespace craftbuild {
 
         output = "Changed gamemode to {}"f(args[2]);
 
-        log<LogType::ERROR>(output);
+        log<LogType::INFO>(output);
         return output;
     }
 }

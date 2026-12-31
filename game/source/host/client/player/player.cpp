@@ -473,12 +473,17 @@ namespace craftbuild {
     }
 
     auto Player::cycle_hotbar(i16 dir) -> void {
-        data.selected_slot = (data.selected_slot + dir + PlayerData::HOTBAR_SIZE) % PlayerData::HOTBAR_SIZE;
-        log<LogType::INFO>("Selected slot: {}"f(data.selected_slot + 1));
+        auto client = static_cast<Client*>(client_ptr);
+        if (not client) return;
+
+        client->chat(to_gstring("/slot {} {}"f(data.name, (data.selected_slot + dir + PlayerData::HOTBAR_SIZE) % PlayerData::HOTBAR_SIZE)));
     }
 
     void Player::select_slot(u8 slot) {
-        data.selected_slot = slot;
+        auto client = static_cast<Client*>(client_ptr);
+        if (not client) return;
+
+        client->chat(to_gstring("/slot {} {}"f(data.name, slot)));
     }
 
     u32 Player::get_selected_block_id() const {
