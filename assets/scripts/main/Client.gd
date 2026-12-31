@@ -19,18 +19,19 @@ func _ready() -> void:
 	chat_box.visible = false
 	
 	_update_settings()
-	set_player_name(Global.player_name)
 	
 	if (Global.game_type == Global.GameType.SINGLEPLAYER):
 		set_seed_and_world_name(Global.world_seed, Global.world_name)
 		
 		init()
+		set_player_name(Global.player_name)
 		init_singleplayer()
 	else:
 		var parts: PackedStringArray = Global.server_socket.split(":")
 		set_server_socket(parts[0], int(parts[1]))
 		
 		init()
+		set_player_name(Global.player_name)
 		init_multiplayer()
 	
 	pause()

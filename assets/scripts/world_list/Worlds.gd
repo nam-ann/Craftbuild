@@ -24,7 +24,7 @@ func load_folders() -> void:
 
 	dir.list_dir_begin()
 	var folder_name := dir.get_next()
-	if folder_name == "": Global.teleport_to(GAME)
+	if folder_name == "": Global.teleport_to(preload("res://scenes/create_world.tscn"))
 	
 	while folder_name != "":
 		if dir.current_is_dir() and folder_name != "." and folder_name != "..":

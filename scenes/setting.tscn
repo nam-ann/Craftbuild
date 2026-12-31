@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://c4k7n8fquvnsp" path="res://assets/scripts/ExitBtn.gd" id="1_t1vjc"]
 [ext_resource type="Script" uid="uid://bwwolh1p2xo0x" path="res://assets/scripts/setting/RenderDistance.gd" id="2_u58eq"]
 [ext_resource type="Script" uid="uid://cnqpu4ibo6pmk" path="res://assets/scripts/setting/ZipWorldSave.gd" id="4_scrng"]
+[ext_resource type="Script" uid="uid://biyygr3l6xsa4" path="res://assets/scripts/setting/PlayerName.gd" id="5_31ui4"]
 
 [node name="Setting" type="Control" unique_id=661553886]
 layout_mode = 3
@@ -12,38 +13,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="SimulateDistance" type="HSlider" parent="." unique_id=1463832493]
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -434.0
-offset_top = -8.0
-offset_bottom = 8.0
-grow_horizontal = 0
-grow_vertical = 2
-min_value = 4.0
-max_value = 64.0
-value = 4.0
-rounded = true
-script = ExtResource("1_7k1fe")
-
-[node name="Name" type="Label" parent="SimulateDistance" unique_id=732209879]
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -199.0
-offset_top = -31.5
-offset_bottom = -8.5
-grow_horizontal = 0
-grow_vertical = 2
-text = "Simulate distance: 8"
 
 [node name="ExitBtn" type="Button" parent="." unique_id=46234362]
 layout_mode = 1
@@ -58,62 +27,91 @@ theme_override_font_sizes/font_size = 20
 text = "Exit"
 script = ExtResource("1_t1vjc")
 
-[node name="RenderDistance" type="HSlider" parent="." unique_id=611122167]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=272935131]
 layout_mode = 1
 anchors_preset = 6
 anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -434.0
-offset_top = -64.0
-offset_bottom = -48.0
+offset_left = -366.0
+offset_top = -325.0
+offset_bottom = 325.0
 grow_horizontal = 0
 grow_vertical = 2
+theme_override_constants/separation = 64
+alignment = 1
+
+[node name="SimulateDistance" type="HSlider" parent="VBoxContainer" unique_id=1463832493]
+layout_mode = 2
+min_value = 4.0
+max_value = 64.0
+value = 4.0
+rounded = true
+script = ExtResource("1_7k1fe")
+
+[node name="Name" type="Label" parent="VBoxContainer/SimulateDistance" unique_id=732209879]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -199.0
+offset_top = -28.0
+offset_bottom = -8.0
+grow_horizontal = 0
+text = "Simulate distance: 8"
+horizontal_alignment = 2
+
+[node name="RenderDistance" type="HSlider" parent="VBoxContainer" unique_id=611122167]
+layout_mode = 2
 min_value = 4.0
 max_value = 64.0
 value = 4.0
 rounded = true
 script = ExtResource("2_u58eq")
 
-[node name="Name" type="Label" parent="RenderDistance" unique_id=1435085479]
+[node name="Name" type="Label" parent="VBoxContainer/RenderDistance" unique_id=1435085479]
 layout_mode = 1
-anchors_preset = 6
+anchors_preset = 1
 anchor_left = 1.0
-anchor_top = 0.5
 anchor_right = 1.0
-anchor_bottom = 0.5
 offset_left = -189.0
-offset_top = -31.5
-offset_bottom = -8.5
+offset_top = -28.0
+offset_bottom = -8.0
 grow_horizontal = 0
-grow_vertical = 2
 text = "Render distance: 32"
+horizontal_alignment = 2
 
-[node name="ZipWorldSave" type="CheckButton" parent="." unique_id=751857124]
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -44.0
-offset_top = 46.0
-offset_bottom = 70.0
-grow_horizontal = 0
-grow_vertical = 2
+[node name="ZipWorldSave" type="CheckButton" parent="VBoxContainer" unique_id=751857124]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
 script = ExtResource("4_scrng")
 
-[node name="Name" type="Label" parent="ZipWorldSave" unique_id=1403992201]
+[node name="Name" type="Label" parent="VBoxContainer/ZipWorldSave" unique_id=1403992201]
 layout_mode = 1
-anchors_preset = 6
+anchors_preset = 1
 anchor_left = 1.0
-anchor_top = 0.5
 anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -209.0
-offset_top = -31.5
-offset_bottom = -8.5
+offset_left = -258.0
+offset_top = -28.0
+offset_bottom = -8.0
 grow_horizontal = 0
-grow_vertical = 2
 text = "Compress world save: False"
+horizontal_alignment = 2
+
+[node name="PlayerName" type="TextEdit" parent="VBoxContainer" unique_id=1531334667]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+script = ExtResource("5_31ui4")
+
+[node name="Name" type="Label" parent="VBoxContainer/PlayerName" unique_id=1643460439]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -110.0
+offset_top = -28.0
+offset_bottom = -8.0
+grow_horizontal = 0
+text = "Player name"
+horizontal_alignment = 2

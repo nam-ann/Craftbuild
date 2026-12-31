@@ -1,43 +1,34 @@
 [gd_scene format=3 uid="uid://d3smrgb72m8sy"]
 
 [ext_resource type="Script" uid="uid://rfbej7xfj0am" path="res://assets/scripts/main/Client.gd" id="1_iywne"]
-[ext_resource type="Texture2D" uid="uid://cr636nlqo7j20" path="res://assets/textures/skin/creeper_boy.png" id="2_p57ef"]
 [ext_resource type="Texture2D" uid="uid://c1bmb8ftneuq8" path="res://assets/crosshair.png" id="6_p57ef"]
 [ext_resource type="Script" uid="uid://dd5j3xi5xp6gc" path="res://assets/scripts/main/FPSLabel.gd" id="7_u5sy4"]
 [ext_resource type="Script" uid="uid://ckf5eg0awt4ut" path="res://assets/scripts/main/PlayerPosLabel.gd" id="8_gee14"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_iywne"]
-radius = 0.3
-height = 1.8
+[sub_resource type="BoxShape3D" id="BoxShape3D_lbhrr"]
+size = Vector3(0.6, 1.8, 0.6)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p57ef"]
-transparency = 4
-albedo_texture = ExtResource("2_p57ef")
-albedo_texture_force_srgb = true
-
-[sub_resource type="BoxMesh" id="BoxMesh_p57ef"]
-size = Vector3(0.6, 2, 0.3)
-
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_u5sy4"]
-sky_top_color = Color(0.4, 0.69, 1, 1)
-sky_horizon_color = Color(0.8, 0.94, 1, 1)
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_iywne"]
+sky_top_color = Color(0.02, 0.04, 0.11, 1)
+sky_horizon_color = Color(0.05, 0.09, 0.18, 1)
 sky_curve = 0.35
-ground_bottom_color = Color(0.52, 0.64, 0.72, 1)
-ground_horizon_color = Color(0.8, 0.94, 1, 1)
+ground_bottom_color = Color(0.02, 0.03, 0.06, 1)
+ground_horizon_color = Color(0.05, 0.09, 0.18, 1)
 ground_curve = 0.1
 sun_angle_max = 14.0
 sun_curve = 0.08
 
-[sub_resource type="Sky" id="Sky_gee14"]
-sky_material = SubResource("ProceduralSkyMaterial_u5sy4")
+[sub_resource type="Sky" id="Sky_p57ef"]
+sky_material = SubResource("ProceduralSkyMaterial_iywne")
 process_mode = 3
 
-[sub_resource type="Environment" id="Environment_0tnpc"]
+[sub_resource type="Environment" id="Environment_u5sy4"]
 background_mode = 2
-sky = SubResource("Sky_gee14")
+sky = SubResource("Sky_p57ef")
 ambient_light_source = 3
 ambient_light_color = Color(0.18, 0.22, 0.35, 1)
-ambient_light_energy = 0.4
+ambient_light_sky_contribution = 0.4
+ambient_light_energy = 0.6
 reflected_light_source = 2
 glow_enabled = true
 glow_intensity = 0.4
@@ -45,7 +36,7 @@ glow_bloom = 0.05
 glow_blend_mode = 2
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.8, 0.94, 1, 1)
+fog_light_color = Color(0.05, 0.09, 0.18, 1)
 fog_density = 1.0
 fog_sky_affect = 0.0
 fog_depth_begin = 204.8
@@ -58,28 +49,14 @@ script = ExtResource("1_iywne")
 
 [node name="Player" type="Player" parent="." unique_id=2000336194]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.755501, 80.58629, 5.8268585)
+collision_layer = 2
 velocity = Vector3(0, 0, 5)
 
 [node name="Shape" type="CollisionShape3D" parent="Player" unique_id=1808141800]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-shape = SubResource("CapsuleShape3D_iywne")
+shape = SubResource("BoxShape3D_lbhrr")
 
-[node name="Mesh" type="MeshInstance3D" parent="Player" unique_id=1273041936]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-material_override = SubResource("StandardMaterial3D_p57ef")
-mesh = SubResource("BoxMesh_p57ef")
-
-[node name="Head" type="Node3D" parent="Player" unique_id=787721547]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
-
-[node name="Arm" type="SpringArm3D" parent="Player/Head" unique_id=1477759638]
-spring_length = 2.5
-
-[node name="TPCamera" type="Camera3D" parent="Player/Head/Arm" unique_id=282328567]
-current = true
-
-[node name="FPCamera" type="Camera3D" parent="Player/Head" unique_id=1727944797]
-current = true
+[node name="Camera" type="Camera3D" parent="Player" unique_id=1696732541]
 
 [node name="Hotbar 1" type="Panel" parent="." unique_id=1949350471]
 anchors_preset = 7
@@ -190,10 +167,10 @@ grow_horizontal = 2
 grow_vertical = 0
 
 [node name="Sun" type="SunForm" parent="." unique_id=1455975542]
-transform = Transform3D(0.73168886, 0.40223607, -0.55030644, 0, 0.8073285, 0.59010154, 0.6816388, -0.4317707, 0.5907133, 0, 0, 0)
-light_color = Color(1, 0.96, 0.87, 1)
+transform = Transform3D(0.73168886, -0.2502996, -0.63401985, 0, 0.93014044, -0.36720273, 0.6816388, 0.26867813, 0.6805734, 0, 0, 0)
+light_color = Color(1, 0.55, 0.28, 1)
+light_energy = 0.0
 light_indirect_energy = 0.55
-shadow_enabled = true
 shadow_bias = 0.05
 shadow_normal_bias = 1.2
 sky_mode = 1
@@ -203,7 +180,7 @@ directional_shadow_fade_start = 0.85
 directional_shadow_max_distance = 292.0
 
 [node name="CraftSky" type="CraftSky" parent="." unique_id=117233425]
-environment = SubResource("Environment_0tnpc")
+environment = SubResource("Environment_u5sy4")
 
 [node name="Crosshair" type="TextureRect" parent="." unique_id=171843478]
 anchors_preset = 8
