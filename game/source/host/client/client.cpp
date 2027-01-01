@@ -56,7 +56,7 @@ namespace craftbuild {
         auto const count = node->get_child_count();
 
         for (auto i : std::views::iota(0qw, count)) {
-            auto const child = node->get_child(i);
+            auto const child = node->get_child(i32(i));
             auto const child_3d = Object::cast_to<Node3D>(child);
 
             if (child_3d) out_rots.push_back(child_3d->get_rotation());
@@ -72,7 +72,7 @@ namespace craftbuild {
         for (auto i : std::views::iota(0qw, count)) {
             if (index >= in_rots.size()) return;
 
-            auto const child = node->get_child(i);
+            auto const child = node->get_child(i32(i));
             auto const child_3d = Object::cast_to<Node3D>(child);
             if (child_3d) {
                 auto current = child_3d->get_rotation();
@@ -169,7 +169,7 @@ namespace craftbuild {
                     auto const& player_data = [&] -> decltype(auto) {
                         auto const lock = std::shared_lock(world_ptr->players_mutex);
                         return world_ptr->players[player_name];
-                        }();
+                    }();
 
                     auto const lock = std::unique_lock(player_mutex);
 
@@ -304,7 +304,9 @@ namespace craftbuild {
 
             while (not st.stop_requested()) {
                 LogQueue::flush();
-                std::this_thread::sleep_for(1s);
+
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 1s);
             }
 
             LogQueue::flush();
@@ -341,6 +343,7 @@ namespace craftbuild {
             while (not stop_src.stop_requested()) {
                 client_peer->poll();
                 auto status = client_peer->get_status();
+                auto lock = std::unique_lock(loop_mutex, std::defer_lock);
 
                 switch (status) {
                 case StreamPeerTCP::STATUS_CONNECTED: goto BREAK;
@@ -352,7 +355,9 @@ namespace craftbuild {
                     goto RECONNECT;
                 }
 
-                std::this_thread::sleep_for(10ms);
+                lock.lock();
+                loop_cv.wait_for(lock, 10ms);
+
                 continue;
 
             BREAK:
@@ -370,8 +375,11 @@ namespace craftbuild {
 
                 switch (recv_state) {
                 case ReceiveState::WAITING:
-                    std::this_thread::sleep_for(100ms);
-                    continue;
+                    {
+                        auto lock = std::unique_lock(loop_mutex);
+                        loop_cv.wait_for(lock, 100ms);
+                        continue;
+                    }
 
                 case ReceiveState::ERROR:
                     log<LogType::WARNING>("Lost connect to server");
@@ -401,8 +409,9 @@ namespace craftbuild {
                     }
                     break;
                 }
-                
-                std::this_thread::sleep_for(10ms);
+
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
             }
 
             requested_chunks.clear();
@@ -420,8 +429,11 @@ namespace craftbuild {
                 auto const recv_state = receive_queue.receive(**client_peer, buffer);
                 switch (recv_state) {
                 case ReceiveState::WAITING:
-                    std::this_thread::sleep_for(100ms);
-                    continue;
+                    {
+                        auto lock = std::unique_lock(loop_mutex);
+                        loop_cv.wait_for(lock, 100ms);
+                        continue;
+                    }
 
                 case ReceiveState::ERROR:
                     log<LogType::WARNING>("Lost connect to server");
@@ -529,7 +541,8 @@ namespace craftbuild {
                     log<LogType::ERROR>("Error processing message: {} - {}"f(message.content, e.what()));
                 }
 
-                std::this_thread::sleep_for(10ms);
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
             }
 
             client_peer->disconnect_from_host();
@@ -540,11 +553,12 @@ namespace craftbuild {
 
     auto Client::start_scheduler_thread() -> void {
         auto worker = [this, st = stop_src.get_token()] {
-            thread_registry::register_thread("Mesh");
-            log<LogType::INFO>("Mesh thread started");
+            thread_registry::register_thread("Scheduler");
+            log<LogType::INFO>("Scheduler thread started");
 
             auto last_unload_time = std::chrono::steady_clock::now();
             while (not st.stop_requested()) {
+                if (world_ptr) world_ptr->schedule();
                 submit_jobs();
 
                 if (auto now = std::chrono::steady_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
@@ -627,7 +641,8 @@ namespace craftbuild {
                     pending_mesh_jobs.erase(chunk.chunk_pos);
                 }
 
-                std::this_thread::sleep_for(10ms);
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
             });
         };
 

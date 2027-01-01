@@ -77,10 +77,10 @@ export namespace craftbuild {
         ReceiveQueue receive_queue;
 		std::unique_ptr<World> world_ptr;
 
+        ThreadPool mesh_pool = 4;
         jthread log_thread;
         jthread network_thread;
         jthread scheduler_thread;
-        ThreadPool mesh_pool = 4;
 
     public:
         auto _ready() -> void override;

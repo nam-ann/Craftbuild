@@ -95,6 +95,14 @@ namespace craftbuild {
         set_block(pos, block_registry::get_id(block));
     }
     auto Chunk::set_block(Pos3D<u8> const& pos, u32 block_id) -> void {
+        auto _ = RAII([&] {
+            auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
+            for (auto const& [meta, data] : default_metadatas) set_block_metadata(pos, meta, data);
+
+            auto const& default_tags = block_registry::get_block(block_id).init_tags();
+            for (auto tag : default_tags) tag_block(pos, tag);
+        });
+
         {
             auto const lock = std::unique_lock(data_mutex);
 
@@ -112,12 +120,6 @@ namespace craftbuild {
             id2block[block_id] = block_ids_size;
             block_ids[block_ids_size++] = block_id;
         }
-
-        auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
-        for (auto const& [meta, data] : default_metadatas) set_block_metadata(pos, meta, data);
-
-        auto const& default_tags = block_registry::get_block(block_id).init_tags();
-        for (auto tag : default_tags) tag_block(pos, tag);
     }
 
     auto Chunk::tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void {
@@ -204,6 +206,14 @@ namespace craftbuild {
         };
 
         auto iadd_block = [&](Pos3D<u8> const& pos, u32 block_id) {
+            auto _ = RAII([&] {
+                auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
+                for (auto const& [meta, data] : default_metadatas) iadd_block_metadata(pos, meta, data);
+
+                auto const& default_tags = block_registry::get_block(block_id).init_tags();
+                for (auto tag : default_tags) itag_block(pos, tag);
+            });
+
             if (new_block_ids_size >= 255) {
                 new_extended_block_id[pos] = block_id;
                 return;
@@ -217,12 +227,6 @@ namespace craftbuild {
             new_blocks[pos.x][pos.y][pos.z] = new_block_ids_size;
             new_id2block[block_id] = new_block_ids_size;
             new_block_ids[new_block_ids_size++] = block_id;
-
-            auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
-            for (auto const& [meta, data] : default_metadatas) iadd_block_metadata(pos, meta, data);
-
-            auto const& default_tags = block_registry::get_block(block_id).init_tags();
-            for (auto tag : default_tags) itag_block(pos, tag);
         };
 
         auto const biome_count = biome_registry::registry.size();

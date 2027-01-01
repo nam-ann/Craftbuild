@@ -473,16 +473,14 @@ namespace craftbuild {
     }
 
     auto Player::cycle_hotbar(i16 dir) -> void {
-        auto client = static_cast<Client*>(client_ptr);
-        if (not client) return;
-
-        client->chat(to_gstring("/slot {} {}"f(data.name, (data.selected_slot + dir + PlayerData::HOTBAR_SIZE) % PlayerData::HOTBAR_SIZE)));
+        select_slot((data.selected_slot + dir + PlayerData::HOTBAR_SIZE) % PlayerData::HOTBAR_SIZE);
     }
 
     void Player::select_slot(u8 slot) {
         auto client = static_cast<Client*>(client_ptr);
         if (not client) return;
 
+        data.selected_slot = slot;
         client->chat(to_gstring("/slot {} {}"f(data.name, slot)));
     }
 

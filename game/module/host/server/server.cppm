@@ -35,7 +35,11 @@ export namespace craftbuild {
         World server;
         std::unordered_map<Ref<StreamPeerTCP>, Client> clients;
 
+        std::condition_variable loop_cv;
+        mutable std::mutex loop_mutex;
+
         jthread log_thread;
+        jthread scheduler_thread;
 
     public:
         auto _ready() -> void override;
@@ -43,6 +47,7 @@ export namespace craftbuild {
         auto _exit_tree() -> void override;
 
         auto start_log_thread() -> void;
+		auto start_scheduler_thread() -> void;
 
 		static auto _bind_methods() -> void {}
     };

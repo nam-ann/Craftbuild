@@ -32,7 +32,6 @@ namespace craftbuild {
         log<LogType::VERBOSE>("Assets loaded");
 
         start_redstone_thread();
-        start_scheduler_thread();
 
         log<LogType::INFO>("Server initialized");
     }
@@ -40,7 +39,6 @@ namespace craftbuild {
     World::~World() {
         stop_src.request_stop();
         loop_cv.notify_all();
-        save_world("user://game/saves/{}"f(world_name));
     }
 
     auto World::disconnect(std::string_view player_name) -> void {
@@ -98,6 +96,10 @@ namespace craftbuild {
         sun.process(delta);
     }
 
+    auto World::cleanup() noexcept -> void {
+        save_world("user://game/saves/{}"f(world_name));
+    }
+
     auto World::start_redstone_thread() -> void {
         if (redstone_thread.joinable()) return;
 
@@ -106,53 +108,38 @@ namespace craftbuild {
             log<LogType::INFO>("Redstone thread started");
 
             while (not st.stop_requested()) {
-                std::this_thread::sleep_for(10ms);
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
             }
         };
 
         redstone_thread = jthread(worker);
     }
 
-    auto World::start_scheduler_thread() -> void {
-        auto worker = [this, st = stop_src.get_token()] {
-            thread_registry::register_thread("Terrain");
-            log<LogType::INFO>("Terrain thread started");
-
-            auto last_unload_time = std::chrono::steady_clock::now();
+    auto World::schedule() -> void {
+        static auto last_unload_time = [&] {
             current_player = online_players.begin();
+            return std::chrono::steady_clock::now();
+        }();
 
-            while (not st.stop_requested()) {
-                if (auto lock = std::shared_lock(players_mutex); online_players.empty()) {
-                    lock.unlock();
-                    std::this_thread::sleep_for(500ms);
-                    continue;
-                }
+        if (auto now = std::chrono::steady_clock::now(); now - last_unload_time >= 5s) {
+            unload_distant_chunks();
+            last_unload_time = now;
+        }
 
-                if (auto now = std::chrono::steady_clock::now(); std::chrono::duration_cast<std::chrono::seconds>(now - last_unload_time).count() >= 5) {
-                    unload_distant_chunks();
-                    last_unload_time = now;
-                }
-
-                {
-                    auto const lock1 = std::scoped_lock(current_player_mutex);
-                    auto pos = Pos3D<fsize>();
-                    {
-                        auto const lock = std::shared_lock(players_mutex);
-                        pos = players[current_player->first].pos;
-                    }
-
-                    submit_jobs(pos);
-
-                    auto const lock2 = std::shared_lock(players_mutex);
-                    if (++current_player == online_players.end()) current_player = online_players.begin();
-                }
-
-                auto lock = std::unique_lock(loop_mutex);
-                loop_cv.wait_for(lock, cpu_sleep_time);
+        {
+            auto const lock1 = std::scoped_lock(current_player_mutex);
+            auto pos = Pos3D<fsize>();
+            {
+                auto const lock = std::shared_lock(players_mutex);
+                pos = players[current_player->first].pos;
             }
-        };
 
-        scheduler_thread = jthread(worker);
+            submit_jobs(pos);
+
+            auto const lock2 = std::shared_lock(players_mutex);
+            if (++current_player == online_players.end()) current_player = online_players.begin();
+        }
     }
 
     auto World::submit_jobs(Pos3D<fsize> const& player) -> void {
@@ -169,7 +156,7 @@ namespace craftbuild {
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
-                if (pending_terrain_jobs.size() >= 32 or pending_terrain_jobs.contains(chunk_pos)) return;
+                if (pending_terrain_jobs.contains(chunk_pos)) return;
             }
 
             auto chunk_ptr = get_or_load_or_create_chunk(chunk_pos.x, chunk_pos.y);
@@ -205,7 +192,8 @@ namespace craftbuild {
                     pending_terrain_jobs.erase(chunk.chunk_pos);
                 }
 
-                std::this_thread::sleep_for(10ms);
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
             });
         };
 

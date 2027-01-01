@@ -10,6 +10,8 @@ export module game.world;
 import std;
 
 import misc.pos;
+import misc.raii;
+import misc.method;
 import misc.string;
 import misc.number;
 import misc.jthread;
@@ -51,9 +53,10 @@ export namespace craftbuild {
         std::unordered_set<Pos2D<i32>> pending_terrain_jobs;
         mutable std::mutex pending_jobs_mutex;
 
-        jthread redstone_thread;
-        jthread scheduler_thread;
+        RAII<method<World, void()>> cleaner = method(*this, &World::cleanup);
+
         ThreadPool terrain_pool = 4;
+        jthread redstone_thread;
 
     public:
         inline static auto RANGE = render_distance * 16dw;
@@ -65,9 +68,10 @@ export namespace craftbuild {
         auto update_pos(std::string_view player_name, Pos3D<fsize> const& new_pos) -> void;
         auto update_rot(std::string_view player_name, std::vector<Pos3D<fsize>> const& new_rot) -> void;
         auto process(f64 delta) -> void;
+        auto cleanup() noexcept -> void;
 
         auto start_redstone_thread() -> void;
-        auto start_scheduler_thread() -> void;
+        auto schedule() -> void;
         auto submit_jobs(Pos3D<fsize> const& player) -> void;
 
         auto serialize_players() -> std::string;

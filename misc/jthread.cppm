@@ -17,7 +17,7 @@ public:
 	jthread(JThreadCallable auto&& func) : thread(std::forward<decltype(func)>(func)) {}
 	~jthread() { join(); };
 
-	auto operator=(jthread const&) -> jthread & = delete;
+	auto operator=(jthread const&) -> jthread& = delete;
 	auto operator=(jthread&& other) noexcept -> jthread& { join(); thread = std::move(other.thread); return *this; }
 
 	auto join() -> void { if (joinable()) thread.join(); }

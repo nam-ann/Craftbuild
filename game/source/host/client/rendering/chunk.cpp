@@ -39,7 +39,8 @@ namespace craftbuild {
             multi_mesh_instance = nullptr;
             dynamic_body = nullptr;
         }
-        catch (...) { log<LogType::ERROR>("Exception occurred while clearing ChunkForm"); }
+        catch (std::exception const& e) { log<LogType::ERROR>("Exception occurred while clearing ChunkForm: {}"f(e.what())); }
+        catch (...) { log<LogType::ERROR>("Unknown exception occurred while clearing ChunkForm"); }
     }
 
     auto ChunkForm::simplify() noexcept -> void {
@@ -52,7 +53,8 @@ namespace craftbuild {
             collision_shape = nullptr;
             occluder_instance = nullptr;
         }
-        catch (...) { log<LogType::ERROR>("Exception occurred while simplifying ChunkForm"); }
+        catch (std::exception const& e) { log<LogType::ERROR>("Exception occurred while simplifying ChunkForm: {}"f(e.what())); }
+        catch (...) { log<LogType::ERROR>("Unknown exception occurred while simplifying ChunkForm"); }
     }
 
     auto GeometryData::swap(GeometryData& other) noexcept -> void {

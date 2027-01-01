@@ -35,6 +35,8 @@ namespace craftbuild {
             return;
         }
 
+        start_scheduler_thread();
+
         log<LogType::INFO>("TCP Server listening on port 8888...");
     }
 
@@ -168,7 +170,9 @@ namespace craftbuild {
 
             while (not st.stop_requested()) {
                 LogQueue::flush();
-                std::this_thread::sleep_for(1s);
+
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 1s);
             }
 
             LogQueue::flush();
@@ -176,4 +180,31 @@ namespace craftbuild {
 
         log_thread = jthread(worker);
     }
+
+	auto Server::start_scheduler_thread() -> void {
+		if (scheduler_thread.joinable()) return;
+
+		auto worker = [this, st = stop_src.get_token()] {
+			thread_registry::register_thread("Scheduler");
+			log<LogType::INFO>("Scheduler thread started");
+
+			while (not st.stop_requested()) {
+                if (auto lock1 = std::shared_lock(server.players_mutex); server.online_players.empty()) {
+                    lock1.unlock();
+
+                    auto lock2 = std::unique_lock(loop_mutex);
+                    loop_cv.wait_for(lock2, 500ms);
+
+                    continue;
+                };
+
+                server.schedule();
+
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, cpu_sleep_time);
+			}
+	    };
+
+		scheduler_thread = jthread(worker);
+	}
 }

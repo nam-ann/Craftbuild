@@ -1,6 +1,7 @@
 module game.util.threading;
 
 import misc.string;
+import game.util.logging;
 
 using namespace std::literals;
 
@@ -35,7 +36,10 @@ namespace craftbuild {
                         task.swap(tasks.front());
                         tasks.pop();
                     }
-                    task(i);
+
+                    try { task(i); }
+                    catch (std::exception const& e) { log<LogType::ERROR>("Exception occurred in worker {}: {}"f(i, e.what())); }
+                    catch (...) { log<LogType::ERROR>("Unknown exception occurred in worker {}"f(i)); }
                 }
             });
         }
