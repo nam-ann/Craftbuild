@@ -24,10 +24,11 @@ Indev
 - Sun/Fog/Cloud
 - Hotbar
 - Multiplayer and networking
+- Third-person
 
 # Coming soon
 - Weather
-- Third-person
+- Generations
 
 # Credits
 Some assets are derived from Minecraft.
