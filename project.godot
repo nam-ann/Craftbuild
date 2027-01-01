@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Craftbuild"
 run/main_scene="uid://b5wynaoplraj3"
-config/features=PackedStringArray("4.8", "Forward Plus")
+config/features=PackedStringArray("4.9", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
@@ -134,6 +134,7 @@ textures/canvas_textures/default_texture_repeat=1
 textures/streaming/max_ops_per_second=100
 textures/streaming/max_lod=13
 rendering_device/driver.windows="d3d12"
+driver/threads/thread_model=2
 textures/vram_compression/import_s3tc_bptc=true
 lights_and_shadows/contact_shadow/enabled=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
