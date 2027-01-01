@@ -181,7 +181,7 @@ namespace craftbuild {
     auto Chunk::generate_terrain(i32 seed, Ref<FastNoiseLite> noise) -> void {
         auto const AIR     = block_registry::get_id("Air");
         auto const DIRT    = block_registry::get_id("Dirt");
-        auto const WATER   = block_registry::get_id("Air");
+        auto const WATER   = block_registry::get_id("Air"); // placeholder
         auto const GRASS   = block_registry::get_id("Grass Block");
         auto const STONE   = block_registry::get_id("Stone");
         auto const BEDROCK = block_registry::get_id("Bedrock");

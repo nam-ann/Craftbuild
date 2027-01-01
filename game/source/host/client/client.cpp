@@ -627,6 +627,11 @@ namespace craftbuild {
             auto& form = ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y);
 
             mesh_pool.enqueue([this, mats, &form, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
+                auto _ = RAII([&] {
+                    auto const lock = std::scoped_lock(pending_jobs_mutex);
+                    pending_mesh_jobs.erase(chunk_ptr->chunk_pos);
+                });
+
                 auto& chunk = *chunk_ptr;
 
                 if (not st.stop_requested()) {

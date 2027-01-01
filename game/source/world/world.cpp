@@ -169,6 +169,11 @@ namespace craftbuild {
             }
 
             terrain_pool.enqueue([this, chunk_ptr, st = stop_src.get_token()](usize i) {
+                auto _ = RAII([&] {
+                    auto const lock = std::scoped_lock(pending_jobs_mutex);
+                    pending_terrain_jobs.erase(chunk_ptr->chunk_pos);
+                });
+
                 auto& chunk = *chunk_ptr;
 
                 if (not st.stop_requested()) {
