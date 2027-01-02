@@ -22,7 +22,13 @@ public:
 		auto const word_idx = val >> 6;
 		auto const bit_idx = val & 63;
 
-		data[word_idx] |= (1ull << bit_idx);
+		if (word_idx >= data.size()) data.resize(word_idx + 1);
+
+		data[word_idx] |= 1ull << bit_idx;
+	}
+
+	auto insert_range(std::ranges::range auto const& range) -> void {
+		for (auto const val : range) insert(val);
 	}
 
 	auto contains(usize val) const -> bool {
@@ -39,7 +45,10 @@ public:
 		return count;
 	}
 
+	auto empty() const noexcept -> bool { return data.empty(); }
 	auto swap(bitset& other) noexcept -> void { data.swap(other.data); }
+
+	explicit operator bool() const noexcept { return not data.empty(); }
 
 	struct Sentinel final {};
 	struct Iterator final {

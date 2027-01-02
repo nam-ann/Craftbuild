@@ -123,6 +123,7 @@ namespace craftbuild {
     }
 
     auto Chunk::set_block_tags(Pos3D<u8> const& pos, bitset const& tags) -> void {
+        if (not tags) tag_ids.erase(pos);
         tag_ids[pos] = tags;
     }
 

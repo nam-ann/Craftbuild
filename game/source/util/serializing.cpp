@@ -129,7 +129,8 @@ namespace craftbuild {
             auto const tag_storages_size = u64(tag_storages.size());
             os.write(reinterpret_cast<char const*>(&tag_storages_size), sizeof tag_storages_size);
             for (auto key : tag_storages) {
-                os.write(reinterpret_cast<char const*>(&key), sizeof key);
+				auto const key_32 = u32(key);
+                os.write(reinterpret_cast<char const*>(&key_32), sizeof key_32);
             }
         }
 
