@@ -25,6 +25,7 @@ Indev
 - Hotbar
 - Multiplayer and networking
 - Third-person
+- Mesh LOD
 
 # Coming soon
 - Water
