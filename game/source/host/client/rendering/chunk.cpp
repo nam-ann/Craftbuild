@@ -181,22 +181,12 @@ namespace craftbuild {
 			return &neighbor;
         });
 
-        thread_local auto tag_cache = std::vector<std::optional<bitset>>{};
-
-        tag_cache.assign(block_registry::registry.size(), std::nullopt);
-
-        auto block_n_tag = [this, &chunk, &neighbors, &pick](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, bitset*>> {
+        auto block_n_tag = [this, &chunk, &neighbors, &pick](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, bitset const*>> {
             if (bx < Chunk::WIDTH and bx >= 0 and bz < Chunk::WIDTH and bz >= 0) {
                 auto const pos = pick(u8(bx), by, u8(bz));
                 auto const id = chunk.get_block(pos);
 
-                auto& tag = tag_cache[id];
-                if (not tag) {
-                    auto const tag_ptr = chunk.get_tag(pos);
-                    tag = tag_ptr ? *tag_ptr : bitset{};
-                }
-
-                return std::tuple(id, &tag.value());
+                return std::tuple(id, chunk.get_tag(pos));
             }
 
             auto const nid = bx >= Chunk::WIDTH ? 0 :
@@ -215,26 +205,20 @@ namespace craftbuild {
             auto const pos = Pos3D(lx, by, lz);
             auto const id = neighbor.get_block(pos);
 
-            auto& tag = tag_cache[id];
-            if (not tag) {
-                auto const tag_ptr = neighbor.get_tag(pos);
-                tag = tag_ptr ? *tag_ptr : bitset{};
-            }
-
-            return std::tuple(id, &tag.value());
+            return std::tuple(id, chunk.get_tag(pos));
         };
 
         auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderingType {
 			auto const block = block_n_tag(bx, by, bz);
 
             if (not block) return RenderingType::CUTOUT;
-            auto const [id, tag] = block.value();
+            auto const [id, tag_ptr] = block.value();
 
             if (id == AIR) return RenderingType::CUTOUT;
             if (is_complex_block(id)) return RenderingType::TRANSPARENT;
 
-            return tag->contains(CUTOUT)      ? RenderingType::CUTOUT :
-                   tag->contains(TRANSPARENT) ? RenderingType::TRANSPARENT : RenderingType::OPAQUE;
+            return tag_ptr and tag_ptr->contains(CUTOUT)      ? RenderingType::CUTOUT :
+                   tag_ptr and tag_ptr->contains(TRANSPARENT) ? RenderingType::TRANSPARENT : RenderingType::OPAQUE;
         };
 
         auto visible = [AIR, &render_type](Pos3D<i32> current, Pos3D<i32> neighbor) {
