@@ -582,8 +582,8 @@ namespace craftbuild {
     }
 
     auto Client::submit_jobs() -> void {
-        auto const p_cx = i32(std::floor(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH));
-        auto const p_cy = i32(std::floor(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH));
+        auto const p_cx = i64(std::floor(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH));
+        auto const p_cy = i64(std::floor(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH));
 
         auto get_chunk_server_or_not = +[](Client& self, Pos2D<i32> const& chunk_pos) {
             auto chunk = self.world_ptr->get_chunk(chunk_pos.x, chunk_pos.y);
@@ -684,8 +684,6 @@ namespace craftbuild {
 
             auto const neighbors = get_neighbors(chunk_pos);
             auto const lod = get_lod(chunk_pos, center);
-
-            form.generate_form(chunk, neighbors, mats, get_lod(chunk_pos, center));
             
             mesh_pool.dequeue([this, mats, &form, neighbors, &chunk, lod, st = stop_src.get_token()](usize) {
                 {
@@ -727,8 +725,8 @@ namespace craftbuild {
     }
 
     auto Client::upload_meshes(std::vector<Pos2D<i32>> const& chunks_to_upload) -> UploadState {
-        auto const p_cx = i64(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
-        auto const p_cy = i64(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
+        auto const p_cx = i64(std::floor(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH));
+        auto const p_cy = i64(std::floor(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH));
 
         auto const rng = chunks_to_upload.size() <= MAX_UPLOADS
             ? std::ranges::subrange(chunks_to_upload)
@@ -906,8 +904,8 @@ namespace craftbuild {
     }
 
     auto Client::update_distant_chunks() -> void {
-        auto const p_cx = i64(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
-        auto const p_cy = i64(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
+        auto const p_cx = i64(std::floor(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH));
+        auto const p_cy = i64(std::floor(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH));
 
         auto const unload_dist = render_distance + 4;
         auto const simplify_dist = simulate_distance + 2;
@@ -928,9 +926,10 @@ namespace craftbuild {
                 auto const dx = u64(std::abs(chunk_pos.x - p_cx));
                 auto const dy = u64(std::abs(chunk_pos.y - p_cy));
 
-				if (chunk_form.current_lod.load(std::memory_order::acquire) != get_lod(chunk_pos, Pos2D(p_cx, p_cy))) {
-					chunk_form.dirty.store(true, std::memory_order::release);
-				}
+                auto const same_lod = chunk_form.current_lod.load(std::memory_order::acquire) == get_lod(chunk_pos, Pos2D(p_cx, p_cy));
+                auto const same_version = chunk_form.meshed_version.load(std::memory_order::acquire) == chunk->chunk_version.load(std::memory_order::acquire);
+                
+				if (not same_lod or not same_version) chunk_form.dirty.store(true, std::memory_order::release);
 
                 if (dx > unload_dist or dy > unload_dist) {
                     {

@@ -450,5 +450,7 @@ namespace craftbuild {
 
 		current_lod.store(lod, std::memory_order::release);
         dirty.store(false, std::memory_order::release);
+
+		meshed_version.store(chunk.chunk_version.load(std::memory_order::acquire), std::memory_order::release);
     }
 }

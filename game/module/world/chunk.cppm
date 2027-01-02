@@ -38,7 +38,7 @@ export namespace craftbuild {
         std::atomic<bool> generated = false;
         mutable std::shared_mutex data_mutex;
 
-        u8 chunk_version = 0ub;
+        std::atomic<u8> chunk_version = 0ub;
 
         auto clear() -> void;
 

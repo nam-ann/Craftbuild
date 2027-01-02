@@ -323,7 +323,9 @@ namespace craftbuild {
         auto lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
 		auto const lock = std::unique_lock(chunk->data_mutex);
+
         chunk->set_block(Pos3D(u8(lx), u8(wy), u8(lz)), block_id);
+        chunk->chunk_version.fetch_add(1, std::memory_order::release);
     }
 
     auto World::unload_distant_chunks() -> void {

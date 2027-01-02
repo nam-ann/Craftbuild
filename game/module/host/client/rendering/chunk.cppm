@@ -71,6 +71,8 @@ export namespace craftbuild {
         std::atomic<bool> dirty = true;
         std::atomic<u8> current_lod = 0ub;
 
+        std::atomic<u8> meshed_version = 0ub;
+
         auto clear() noexcept -> void;
         auto simplify() noexcept -> void;
 
