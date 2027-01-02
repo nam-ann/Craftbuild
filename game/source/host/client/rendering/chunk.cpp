@@ -184,9 +184,7 @@ namespace craftbuild {
         auto block_n_tag = [this, &chunk, &neighbors, &pick](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, bitset const*>> {
             if (bx < Chunk::WIDTH and bx >= 0 and bz < Chunk::WIDTH and bz >= 0) {
                 auto const pos = pick(u8(bx), by, u8(bz));
-                auto const id = chunk.get_block(pos);
-
-                return std::tuple(id, chunk.get_tag(pos));
+                return std::tuple(chunk.get_block(pos), chunk.get_tag(pos));
             }
 
             auto const nid = bx >= Chunk::WIDTH ? 0 :
@@ -203,9 +201,7 @@ namespace craftbuild {
             auto lx = u8((bx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
 
             auto const pos = Pos3D(lx, by, lz);
-            auto const id = neighbor.get_block(pos);
-
-            return std::tuple(id, chunk.get_tag(pos));
+            return std::tuple(neighbor.get_block(pos), neighbor.get_tag(pos));
         };
 
         auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderingType {
