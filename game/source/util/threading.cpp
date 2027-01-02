@@ -37,7 +37,7 @@ namespace craftbuild {
                         if (st.stop_requested() and tasks.empty()) return;
 
                         task.swap(tasks.front());
-                        tasks.pop();
+                        tasks.pop_front();
                     }
 
                     try { task(i); }

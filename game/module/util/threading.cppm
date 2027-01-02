@@ -23,7 +23,7 @@ export namespace craftbuild {
         mutable std::mutex mutex;
 
         std::vector<jthread> workers;
-        std::queue<std::function<void(usize)>> tasks;
+        std::deque<std::function<void(usize)>> tasks;
 
     public:
         ThreadPool(usize n);
@@ -34,7 +34,14 @@ export namespace craftbuild {
         auto enqueue(ThreadPoolCallable auto&& f) -> void {
             {
                 auto lock = std::scoped_lock(mutex);
-                tasks.emplace(std::forward<decltype(f)>(f));
+                tasks.emplace_back(std::forward<decltype(f)>(f));
+            }
+            cv.notify_one();
+        }
+        auto dequeue(ThreadPoolCallable auto&& f) -> void {
+            {
+                auto lock = std::scoped_lock(mutex);
+                tasks.emplace_front(std::forward<decltype(f)>(f));
             }
             cv.notify_one();
         }

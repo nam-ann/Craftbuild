@@ -665,8 +665,8 @@ namespace craftbuild {
             auto const center = Pos2D(px, pz);
 
             {
-                auto const lock = std::scoped_lock(prioritized_chunk_mutex);
-                if (std::ranges::contains(prioritized_chunk_queue, chunk_pos)) return;
+                auto const lock = std::scoped_lock(pending_jobs_mutex);
+                if (pending_mesh_jobs.contains(chunk_pos)) return;
             }
 
             auto& form = get_or_create_form(chunk_pos.x, chunk_pos.y);
@@ -679,11 +679,28 @@ namespace craftbuild {
             auto& chunk = *chunk_ptr;
 
             auto const neighbors = get_neighbors(chunk_pos);
+            auto const lod = get_lod(chunk_pos, center);
 
             form.generate_form(chunk, neighbors, mats, get_lod(chunk_pos, center));
+            
+            mesh_pool.dequeue([this, mats, &form, neighbors, &chunk, lod, st = stop_src.get_token()](usize) {
+                {
+                    auto _ = RAII([&] {
+                        auto const lock = std::scoped_lock(pending_jobs_mutex);
+                        pending_mesh_jobs.erase(chunk.chunk_pos);
+                    });
 
-            auto const lock = std::scoped_lock(prioritized_chunk_mutex);
-            prioritized_chunk_queue.push_back(chunk.chunk_pos);
+                    if (not st.stop_requested()) {
+                        form.generate_form(chunk, neighbors, mats, lod);
+
+                        auto const lock = std::scoped_lock(prioritized_chunk_mutex);
+                        prioritized_chunk_queue.push_back(chunk.chunk_pos);
+                    }
+                }
+
+                auto lock = std::unique_lock(loop_mutex);
+                loop_cv.wait_for(lock, 10ms);
+            });
         };
 
         constexpr static auto rng = [] consteval {
