@@ -124,7 +124,7 @@ namespace craftbuild {
 
     auto Chunk::set_block_tags(Pos3D<u8> const& pos, bitset const& tags) -> void {
         if (not tags) tag_ids.erase(pos);
-        tag_ids[pos] = tags;
+        else tag_ids[pos] = tags;
     }
 
     auto Chunk::set_block_metadata(Pos3D<u8> const& pos, std::string_view meta, std::string_view meta_data) -> void {
@@ -135,12 +135,14 @@ namespace craftbuild {
     }
 
     auto Chunk::set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string_view> const& metas) -> void {
-        meta_ids[pos] = metas
+        if (metas.empty()) meta_ids.erase(pos);
+        else meta_ids[pos] = metas
             | std::views::transform([](auto const& pair) { return std::pair(pair.first, std::string(pair.second)); })
 			| std::ranges::to<std::unordered_map<u32, std::string>>();
     }
     auto Chunk::set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string> const& metas) -> void {
-        meta_ids[pos] = metas;
+        if (metas.empty()) meta_ids.erase(pos);
+        else meta_ids[pos] = metas;
     }
 
     auto Chunk::has_tag(Pos3D<u8> const& pos, std::string_view tag) const -> bool {
@@ -196,12 +198,14 @@ namespace craftbuild {
         auto new_meta_ids = std::unordered_map<Pos3D<u8>, std::unordered_map<u32, std::string>>();
 
         auto iadd_block_metadatas = [&new_meta_ids](Pos3D<u8> const& pos, std::unordered_map<u32, std::string_view> const& metas) {
-            new_meta_ids[pos] = metas
+            if (metas.empty()) new_meta_ids.erase(pos);
+            else new_meta_ids[pos] = metas
                 | std::views::transform([](auto const& pair) { return std::pair(pair.first, std::string(pair.second)); })
                 | std::ranges::to<std::unordered_map<u32, std::string>>();
         };
         auto iadd_block_tags = [&new_tag_ids](Pos3D<u8> const& pos, bitset const& tags) {
-            new_tag_ids[pos] = tags;
+            if (not tags) new_tag_ids.erase(pos);
+            else new_tag_ids[pos] = tags;
         };
 
         auto iadd_block = [&](Pos3D<u8> const& pos, u32 block_id) {
