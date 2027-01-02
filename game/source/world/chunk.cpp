@@ -96,11 +96,8 @@ namespace craftbuild {
     }
     auto Chunk::set_block(Pos3D<u8> const& pos, u32 block_id) -> void {
         auto _ = RAII([&] {
-            auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
-            for (auto const& [meta, data] : default_metadatas) set_block_metadata(pos, meta, data);
-
-            auto const& default_tags = block_registry::get_block(block_id).init_tags();
-            for (auto tag : default_tags) tag_block(pos, tag);
+            set_block_metadatas(pos, block_registry::get_block(block_id).init_metadatas());
+            set_block_tags(pos, block_registry::get_block(block_id).init_tags());
         });
 
         if (block_ids_size >= 255) {
@@ -122,7 +119,11 @@ namespace craftbuild {
 		return tag_block(pos, tag_registry::get_id(tag));
     }
     auto Chunk::tag_block(Pos3D<u8> const& pos, u32 tag_id) -> void {
-        tag_ids[pos].emplace(tag_id);
+        tag_ids[pos].insert(tag_id);
+    }
+
+    auto Chunk::set_block_tags(Pos3D<u8> const& pos, bitset const& tags) -> void {
+        tag_ids[pos] = tags;
     }
 
     auto Chunk::set_block_metadata(Pos3D<u8> const& pos, std::string_view meta, std::string_view meta_data) -> void {
@@ -130,6 +131,15 @@ namespace craftbuild {
     }
     auto Chunk::set_block_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data) -> void {
         meta_ids[pos][meta_id] = meta_data;
+    }
+
+    auto Chunk::set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string_view> const& metas) -> void {
+        meta_ids[pos] = metas
+            | std::views::transform([](auto const& pair) { return std::pair(pair.first, std::string(pair.second)); })
+			| std::ranges::to<std::unordered_map<u32, std::string>>();
+    }
+    auto Chunk::set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string> const& metas) -> void {
+        meta_ids[pos] = metas;
     }
 
     auto Chunk::has_tag(Pos3D<u8> const& pos, std::string_view tag) const -> bool {
@@ -155,7 +165,7 @@ namespace craftbuild {
         return block_ids[blocks[pos.x][pos.y][pos.z]];
     }
 
-    auto Chunk::get_tag(Pos3D<u8> const& pos) const -> std::unordered_set<u32> const* {
+    auto Chunk::get_tag(Pos3D<u8> const& pos) const -> bitset const* {
         if (pos.x >= WIDTH or pos.y >= HEIGHT or pos.z >= WIDTH) return nullptr;
         return tag_ids.contains(pos) ? &tag_ids.at(pos) : nullptr;
     }
@@ -181,24 +191,22 @@ namespace craftbuild {
         auto new_extended_block_id = std::unordered_map<Pos3D<u8>, u32>();
         auto new_blocks = multi_array<u8, WIDTH, HEIGHT, WIDTH>{};
 
+        auto new_tag_ids = std::unordered_map<Pos3D<u8>, bitset>();
         auto new_meta_ids = std::unordered_map<Pos3D<u8>, std::unordered_map<u32, std::string>>();
-        auto new_tag_ids = std::unordered_map<Pos3D<u8>, std::unordered_set<u32>>();
 
-        auto iadd_block_metadata = [&new_meta_ids](Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data = "") {
-            new_meta_ids[pos][meta_id] = meta_data;
+        auto iadd_block_metadatas = [&new_meta_ids](Pos3D<u8> const& pos, std::unordered_map<u32, std::string_view> const& metas) {
+            new_meta_ids[pos] = metas
+                | std::views::transform([](auto const& pair) { return std::pair(pair.first, std::string(pair.second)); })
+                | std::ranges::to<std::unordered_map<u32, std::string>>();
         };
-
-        auto itag_block = [&new_tag_ids](Pos3D<u8> const& pos, u32 tag_id) {
-            new_tag_ids[pos].emplace(tag_id);
+        auto iadd_block_tags = [&new_tag_ids](Pos3D<u8> const& pos, bitset const& tags) {
+            new_tag_ids[pos] = tags;
         };
 
         auto iadd_block = [&](Pos3D<u8> const& pos, u32 block_id) {
             auto _ = RAII([&] {
-                auto const& default_metadatas = block_registry::get_block(block_id).init_metadatas();
-                for (auto const& [meta, data] : default_metadatas) iadd_block_metadata(pos, meta, data);
-
-                auto const& default_tags = block_registry::get_block(block_id).init_tags();
-                for (auto tag : default_tags) itag_block(pos, tag);
+                iadd_block_metadatas(pos, block_registry::get_block(block_id).init_metadatas());
+                iadd_block_tags(pos, block_registry::get_block(block_id).init_tags());
             });
 
             if (new_block_ids_size >= 255) {

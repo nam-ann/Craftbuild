@@ -189,5 +189,8 @@
     <ClCompile Include="misc\method.cppm">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="misc\bitset.cppm">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

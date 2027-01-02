@@ -250,6 +250,7 @@
     <ClCompile Include="game\module\world\generation\biome.cppm" />
     <ClCompile Include="game\module\world\chunk.cppm" />
     <ClCompile Include="game\module\world\generation\terrain.cppm" />
+    <ClCompile Include="misc\bitset.cppm" />
     <ClCompile Include="misc\jthread.cppm" />
     <ClCompile Include="misc\method.cppm" />
     <ClCompile Include="misc\multi_array.cppm" />

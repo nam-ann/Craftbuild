@@ -11,10 +11,10 @@ module;
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/spring_arm3d.hpp>
-#include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/cylinder_shape3d.hpp>
 #include <godot_cpp/classes/character_body3d.hpp>
 #include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
@@ -42,7 +42,7 @@ namespace craftbuild {
     auto Player::_ready() -> void {
         // Collision
         if (auto collision = get_node<CollisionShape3D>("Shape")) {
-            auto capsule = memnew(CapsuleShape3D);
+            auto capsule = memnew(CylinderShape3D);
             capsule->set_radius(0.3f);
             capsule->set_height(1.8f);
 

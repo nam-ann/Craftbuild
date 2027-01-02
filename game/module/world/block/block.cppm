@@ -14,6 +14,7 @@ import std;
 
 import misc.number;
 import misc.string;
+import misc.bitset;
 import game.core;
 import game.world.block.block_data;
 import game.host.client.texture.asset_loader;
@@ -33,7 +34,7 @@ export namespace craftbuild {
     public:
         virtual ~Block();
         virtual auto get_texture_layer(Face face) const -> i32 = 0;
-        virtual auto init_tags() -> std::unordered_set<u32>;
+        virtual auto init_tags() -> bitset;
         virtual auto init_metadatas() -> std::unordered_map<u32, std::string_view>;
 
         friend auto atlas_texture::build_texture_array() -> void;

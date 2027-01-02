@@ -12,7 +12,7 @@ using namespace std::literals;
 
 namespace craftbuild {
     Block::~Block() = default;
-    auto Block::init_tags() -> std::unordered_set<u32> { return {}; }
+    auto Block::init_tags() -> bitset { return {}; }
     auto Block::init_metadatas() -> std::unordered_map<u32, std::string_view> { return {}; }
 
     auto Block1F::get_texture_layer(Face face) const -> i32 {

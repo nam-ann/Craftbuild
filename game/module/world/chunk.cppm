@@ -9,6 +9,7 @@ import std;
 
 import misc.pos;
 import misc.number;
+import misc.bitset;
 import misc.multi_array;
 import game.core;
 import game.world.block;
@@ -28,7 +29,7 @@ export namespace craftbuild {
 
         std::unordered_map<u32, u8> id2block;
 
-        std::unordered_map<Pos3D<u8>, std::unordered_set<u32>> tag_ids;
+        std::unordered_map<Pos3D<u8>, bitset> tag_ids;
         std::unordered_map<Pos3D<u8>, std::unordered_map<u32, std::string>> meta_ids;
         std::unordered_map<Pos3D<u8>, u32> extended_block_id;
         multi_array<u8, WIDTH, HEIGHT, WIDTH> blocks;
@@ -54,8 +55,13 @@ export namespace craftbuild {
         auto tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void;
         auto tag_block(Pos3D<u8> const& pos, u32 tag_id) -> void;
 
+        auto set_block_tags(Pos3D<u8> const& pos, bitset const& tags) -> void;
+
         auto set_block_metadata(Pos3D<u8> const& pos, std::string_view meta, std::string_view meta_data = "") -> void;
         auto set_block_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data = "") -> void;
+
+        auto set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string> const& metas) -> void;
+        auto set_block_metadatas(Pos3D<u8> const& pos, std::unordered_map<u32, std::string_view> const& metas) -> void;
 
         auto has_tag(Pos3D<u8> const& pos, std::string_view tag) const -> bool;
         auto has_tag(Pos3D<u8> const& pos, u32 tag_id) const -> bool;
@@ -64,7 +70,7 @@ export namespace craftbuild {
         auto has_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data = "") const -> bool;
 
         auto get_block(Pos3D<u8> const& pos) const -> u32;
-        auto get_tag(Pos3D<u8> const& pos) const -> std::unordered_set<u32> const*;
+        auto get_tag(Pos3D<u8> const& pos) const -> bitset const*;
         auto get_metadata(Pos3D<u8> const& pos) const -> std::unordered_map<u32, std::string> const*;
 
         auto generate_terrain(i32 seed, Ref<FastNoiseLite> noise) -> void;
