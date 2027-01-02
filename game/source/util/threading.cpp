@@ -20,10 +20,13 @@ namespace craftbuild {
         }
     }
 
-    ThreadPool::ThreadPool(usize n) {
+    ThreadPool::ThreadPool(usize n) { resize(n); }
+    ThreadPool::~ThreadPool() { stop_all(); }
+
+    auto ThreadPool::resize(usize n) -> void {
         workers.reserve(n);
 
-        for (usize i : std::views::iota(0uz, n)) {
+        for (auto i : std::views::iota(0uz, n)) {
             workers.emplace_back([this, i, st = src.get_token()] {
                 while (true) {
                     std::function<void(usize)> task;
@@ -45,5 +48,6 @@ namespace craftbuild {
         }
     }
 
-    ThreadPool::~ThreadPool() { src.request_stop(); cv.notify_all(); }
+	auto ThreadPool::join_all() -> void { workers.clear(); }
+	auto ThreadPool::stop_all() -> void { src.request_stop(); cv.notify_all(); }
 }

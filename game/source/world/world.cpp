@@ -169,32 +169,26 @@ namespace craftbuild {
             }
 
             terrain_pool.enqueue([this, chunk_ptr, st = stop_src.get_token()](usize i) {
-                auto _ = RAII([&] {
-                    auto const lock = std::scoped_lock(pending_jobs_mutex);
-                    pending_terrain_jobs.erase(chunk_ptr->chunk_pos);
-                });
+                {
+                    auto _ = RAII([&] {
+                        auto const lock = std::scoped_lock(pending_jobs_mutex);
+                        pending_terrain_jobs.erase(chunk_ptr->chunk_pos);
+                    });
 
-                auto& chunk = *chunk_ptr;
+                    auto& chunk = *chunk_ptr;
 
-                if (not st.stop_requested()) {
-                    chunk.generate_terrain(world_seed.load(), noise);
+                    if (not st.stop_requested()) {
+                        chunk.generate_terrain(world_seed.load(), noise);
 
-                    static constexpr auto offsets = std::array{Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1)};
-                    for (auto& o : offsets) {
-                        auto n_ptr = get_or_load_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
-                        if (not n_ptr) continue;
+                        static constexpr auto offsets = std::array{ Pos2D(1, 0), Pos2D(-1, 0), Pos2D(0, 1), Pos2D(0, -1) };
+                        for (auto& o : offsets) {
+                            auto n_ptr = get_or_load_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
+                            if (not n_ptr) continue;
 
-                        auto& n = *n_ptr;
-                        if (n.generated.load(std::memory_order::acquire)) {
-                            n.dirty.store(true);
-                            ++n.chunk_version;
+                            auto& n = *n_ptr;
+                            if (n.generated.load(std::memory_order::acquire)) ++n.chunk_version;
                         }
                     }
-                }
-
-                {
-                    auto const lock = std::scoped_lock(pending_jobs_mutex);
-                    pending_terrain_jobs.erase(chunk.chunk_pos);
                 }
 
                 auto lock = std::unique_lock(loop_mutex);
@@ -311,7 +305,8 @@ namespace craftbuild {
         auto const lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
         auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
-        return chunk->get_block({ u8(lx), u8(wy), u8(lz) });
+		auto const lock = std::shared_lock(chunk->data_mutex);
+        return chunk->get_block(Pos3D(u8(lx), u8(wy), u8(lz)));
     }
 
     auto World::set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void {
@@ -327,7 +322,8 @@ namespace craftbuild {
         auto lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
         auto lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
-        chunk->set_block({ u8(lx), u8(wy), u8(lz) }, block_id);
+		auto const lock = std::unique_lock(chunk->data_mutex);
+        chunk->set_block(Pos3D(u8(lx), u8(wy), u8(lz)), block_id);
     }
 
     auto World::unload_distant_chunks() -> void {

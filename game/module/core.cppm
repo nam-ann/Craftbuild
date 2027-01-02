@@ -12,6 +12,7 @@ export module game.core;
 
 import std;
 
+import misc.pos;
 import misc.string;
 import misc.number;
 
@@ -42,6 +43,15 @@ export namespace craftbuild {
 
     auto to_gstring(std::string_view s) -> String { return String::utf8(s.data(), s.size()); }
     auto to_sstring(String const& s) -> std::string { auto const cs = s.utf8(); return std::string(cs.get_data(), cs.length()); }
+    
+    auto get_lod(Pos2D<i32> const& chunk_pos, Pos2D<i32> const& center) -> u8 {
+        auto const distance = std::max(std::abs(chunk_pos.x - center.x), std::abs(chunk_pos.y - center.y));
+
+        if (distance <= 16) return 1;
+        if (distance <= 32) return 2;
+		if (distance <= 64) return 4;
+        return 8;
+    }
 }
 
 template <typename T>

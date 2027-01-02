@@ -286,6 +286,5 @@ namespace craftbuild {
 
         chunk.chunk_version = 1;
         chunk.generated.store(true, std::memory_order::release);
-        chunk.dirty.store(true, std::memory_order::release);
     }
 }

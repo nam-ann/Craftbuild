@@ -103,30 +103,25 @@ namespace craftbuild {
             for (auto tag : default_tags) tag_block(pos, tag);
         });
 
-        {
-            auto const lock = std::unique_lock(data_mutex);
-
-            if (block_ids_size >= 255) {
-                extended_block_id[pos] = block_id;
-                return;
-            }
-
-            if (id2block.contains(block_id)) {
-                blocks[pos.x][pos.y][pos.z] = id2block[block_id];
-                return;
-            }
-
-            blocks[pos.x][pos.y][pos.z] = block_ids_size;
-            id2block[block_id] = block_ids_size;
-            block_ids[block_ids_size++] = block_id;
+        if (block_ids_size >= 255) {
+            extended_block_id[pos] = block_id;
+            return;
         }
+
+        if (id2block.contains(block_id)) {
+            blocks[pos.x][pos.y][pos.z] = id2block[block_id];
+            return;
+        }
+
+        blocks[pos.x][pos.y][pos.z] = block_ids_size;
+        id2block[block_id] = block_ids_size;
+        block_ids[block_ids_size++] = block_id;
     }
 
     auto Chunk::tag_block(Pos3D<u8> const& pos, std::string_view tag) -> void {
 		return tag_block(pos, tag_registry::get_id(tag));
     }
     auto Chunk::tag_block(Pos3D<u8> const& pos, u32 tag_id) -> void {
-        auto const lock = std::unique_lock(data_mutex);
         tag_ids[pos].emplace(tag_id);
     }
 
@@ -134,7 +129,6 @@ namespace craftbuild {
         return set_block_metadata(pos, meta_registry::get_id(meta), meta_data);
     }
     auto Chunk::set_block_metadata(Pos3D<u8> const& pos, u32 meta_id, std::string_view meta_data) -> void {
-        auto const lock = std::unique_lock(data_mutex);
         meta_ids[pos][meta_id] = meta_data;
     }
 
@@ -142,9 +136,7 @@ namespace craftbuild {
 		return has_tag(pos, tag_registry::get_id(tag));
     }
     auto Chunk::has_tag(Pos3D<u8> const& pos, u32 tag_id) const -> bool {
-        auto const lock = std::shared_lock(data_mutex);
         auto const valid = pos.x < WIDTH and pos.y < HEIGHT and pos.z < WIDTH;
-
         return valid and tag_ids.contains(pos) and tag_ids.at(pos).contains(tag_id);
     }
 
@@ -153,23 +145,18 @@ namespace craftbuild {
     }
     bool Chunk::has_metadata(Pos3D<u8> const& pos, u32 tag_id, std::string_view tag_data) const {
         if (pos.x >= WIDTH or pos.y >= HEIGHT or pos.z >= WIDTH) return false;
-
-        auto const lock = std::shared_lock(data_mutex);
         return meta_ids.contains(pos) and meta_ids.at(pos).contains(tag_id);
     }
 
     auto Chunk::get_block(Pos3D<u8> const& pos) const -> u32 {
         if (pos.x >= WIDTH or pos.y >= HEIGHT or pos.z >= WIDTH) return 0;
 
-        auto const lock = std::shared_lock(data_mutex);
         if (extended_block_id.contains(pos)) return extended_block_id.at(pos);
         return block_ids[blocks[pos.x][pos.y][pos.z]];
     }
 
     auto Chunk::get_tag(Pos3D<u8> const& pos) const -> std::unordered_set<u32> const* {
         if (pos.x >= WIDTH or pos.y >= HEIGHT or pos.z >= WIDTH) return nullptr;
-
-        auto const lock = std::shared_lock(data_mutex);
         return tag_ids.contains(pos) ? &tag_ids.at(pos) : nullptr;
     }
 
@@ -306,7 +293,6 @@ namespace craftbuild {
             tag_ids.swap(new_tag_ids);
         }
 
-        dirty.store(true, std::memory_order::release);
         generated.store(true, std::memory_order::release);
         ++chunk_version;
     }

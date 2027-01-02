@@ -189,7 +189,11 @@ namespace craftbuild {
         }
 
         for (auto chunk_pos : to_simulate_chunk) {
-            auto& chunk_form = ref_form(chunk_pos.x, chunk_pos.y);
+            auto const chunk_form_ptr = get_form(chunk_pos.x, chunk_pos.y);
+
+            if (not chunk_form_ptr) continue;
+			auto& chunk_form = *chunk_form_ptr;
+
             auto const lock = std::unique_lock(chunk_form.data_mutex);
 
             upload_chunk_collision(chunk_form);
@@ -241,8 +245,9 @@ namespace craftbuild {
     }
 
     auto Client::init_singleplayer() -> void {
-        log<LogType::INFO>("Starting world...");
         if (not player_ptr) return;
+
+        log<LogType::INFO>("Initializing world...");
 
         auto const& player_name = static_cast<Player*>(player_ptr)->data.name;
 
@@ -475,8 +480,11 @@ namespace craftbuild {
                         {
                             auto const data_lock = std::unique_lock(chunk.data_mutex);
                             for (auto const& o : NEIGHBOR_OFFSETS) {
-                                auto n = get_chunk(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
-                                if (n and n->generated.load(std::memory_order::acquire)) n->dirty.store(true);
+                                auto const neighbor_pos = Pos2D(chunk.chunk_pos.x + o.x, chunk.chunk_pos.y + o.y);
+
+                                auto const nc = get_chunk(neighbor_pos.x, neighbor_pos.y);
+                                auto const nf = get_form(neighbor_pos.x, neighbor_pos.y);
+                                if (nf and nc and nc->generated.load(std::memory_order::acquire)) nf->dirty.store(true, std::memory_order::release);
                             }
                         }
 
@@ -597,53 +605,54 @@ namespace craftbuild {
 
         auto const mats = std::array{world_opaque_material, world_cutout_material, world_transparent_material};
 
+		auto get_neighbors = [&](Pos2D<i32> const& chunk_pos) {
+			return std::array{
+				std::shared_ptr<Chunk const>(get_chunk(chunk_pos.x + 1, chunk_pos.y)),
+				std::shared_ptr<Chunk const>(get_chunk(chunk_pos.x - 1, chunk_pos.y)),
+				std::shared_ptr<Chunk const>(get_chunk(chunk_pos.x, chunk_pos.y + 1)),
+				std::shared_ptr<Chunk const>(get_chunk(chunk_pos.x, chunk_pos.y - 1))
+			};
+        };
+
         auto process_cell = [&](i32 x, i32 z) {
             auto const chunk_pos = Pos2D(px + x, pz + z);
+			auto const center = Pos2D(px, pz);
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
                 if (pending_mesh_jobs.contains(chunk_pos)) return;
             }
 
+            auto& form = get_or_create_form(chunk_pos.x, chunk_pos.y);
+
+            if (not form.dirty.load(std::memory_order::acquire)) return;
+
             auto const chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
 
             if (not chunk_ptr) return;
             auto& chunk = *chunk_ptr;
-
-            if (not chunk.dirty.load(std::memory_order::acquire)) return;
 
             {
                 auto const lock = std::scoped_lock(pending_jobs_mutex);
                 pending_mesh_jobs.insert(chunk_pos);
             }
 
-            auto const neighbors = std::array{
-                get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
-                get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
-                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
-                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
-            };
+            auto const neighbors = get_neighbors(chunk_pos);
+            auto const lod = get_lod(chunk_pos, center);
 
-            auto& form = ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y);
-
-            mesh_pool.enqueue([this, mats, &form, neighbors, chunk_ptr, st = stop_src.get_token()](usize i) {
-                auto _ = RAII([&] {
-                    auto const lock = std::scoped_lock(pending_jobs_mutex);
-                    pending_mesh_jobs.erase(chunk_ptr->chunk_pos);
-                });
-
-                auto& chunk = *chunk_ptr;
-
-                if (not st.stop_requested()) {
-                    form.generate_mesh(chunk, neighbors, mats);
-
-                    auto const lock = std::scoped_lock(ready_chunk_mutexes[i]);
-                    ready_chunk_queues[i].push_back(chunk.chunk_pos);
-                }
-
+            mesh_pool.enqueue([this, mats, &form, neighbors, &chunk, lod, st = stop_src.get_token()](usize i) {
                 {
-                    auto const lock = std::scoped_lock(pending_jobs_mutex);
-                    pending_mesh_jobs.erase(chunk.chunk_pos);
+                    auto _ = RAII([&] {
+                        auto const lock = std::scoped_lock(pending_jobs_mutex);
+                        pending_mesh_jobs.erase(chunk.chunk_pos);
+                    });
+
+                    if (not st.stop_requested()) {
+                        form.generate_form(chunk, neighbors, mats, lod);
+
+                        auto const lock = std::scoped_lock(ready_chunk_mutexes[i]);
+                        ready_chunk_queues[i].push_back(chunk.chunk_pos);
+                    }
                 }
 
                 auto lock = std::unique_lock(loop_mutex);
@@ -653,27 +662,25 @@ namespace craftbuild {
 
         auto process_prioritized = [&](i32 x, i32 z) {
             auto const chunk_pos = Pos2D(px + x, pz + z);
+            auto const center = Pos2D(px, pz);
 
             {
                 auto const lock = std::scoped_lock(prioritized_chunk_mutex);
                 if (std::ranges::contains(prioritized_chunk_queue, chunk_pos)) return;
             }
 
+            auto& form = get_or_create_form(chunk_pos.x, chunk_pos.y);
+
+            if (not form.dirty.load(std::memory_order::acquire)) return;
+
             auto const chunk_ptr = get_chunk_server_or_not(*this, chunk_pos);
 
             if (not chunk_ptr) return;
             auto& chunk = *chunk_ptr;
 
-            if (not chunk.dirty.load(std::memory_order::acquire)) return;
+            auto const neighbors = get_neighbors(chunk_pos);
 
-            auto neighbors = std::array{
-                get_chunk(chunk.chunk_pos.x + 1, chunk.chunk_pos.y),
-                get_chunk(chunk.chunk_pos.x - 1, chunk.chunk_pos.y),
-                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y + 1),
-                get_chunk(chunk.chunk_pos.x, chunk.chunk_pos.y - 1)
-            };
-
-            ref_form(chunk.chunk_pos.x, chunk.chunk_pos.y).generate_mesh(chunk, neighbors, mats);
+            form.generate_form(chunk, neighbors, mats, get_lod(chunk_pos, center));
 
             auto const lock = std::scoped_lock(prioritized_chunk_mutex);
             prioritized_chunk_queue.push_back(chunk.chunk_pos);
@@ -684,9 +691,9 @@ namespace craftbuild {
             return std::views::cartesian_product(r, r);
         }();
 
-        for (auto r : std::views::iota(2dw, i32(render_distance) + 1)) {
-            for (auto [x, z] : rng) process_prioritized(x, z);
+        for (auto [x, z] : rng) process_prioritized(x, z);
 
+        for (auto r : std::views::iota(2dw, i32(render_distance) + 1)) {
             for (auto x : std::views::iota(-r, r + 1)) {
                 process_cell(x, -r);
                 process_cell(x,  r);
@@ -698,7 +705,7 @@ namespace craftbuild {
         }
     }
 
-    auto Client::upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState {
+    auto Client::upload_meshes(std::vector<Pos2D<i32>> const& chunks_to_upload) -> UploadState {
         auto const p_cx = i64(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
         auto const p_cy = i64(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
 
@@ -706,36 +713,37 @@ namespace craftbuild {
             ? std::ranges::subrange(chunks_to_upload)
             : std::ranges::subrange(chunks_to_upload | std::views::take(MAX_UPLOADS));
 
-        for (auto& chunk_pos : rng) {
-            auto& chunk_form = ref_form(chunk_pos.x, chunk_pos.y);
+        for (auto const& chunk_pos : rng) {
+            auto const chunk_form_ptr = get_form(chunk_pos.x, chunk_pos.y);
 
-            auto chunk_data = std::vector<RenderingData>();
+			if (not chunk_form_ptr) continue;
+			auto& chunk_form = *chunk_form_ptr;
+
+            auto chunk_data_ptr = std::unique_ptr<RenderingData>();
             {
                 auto const lock = std::scoped_lock(chunk_form.rendering_mutex);
-                if (chunk_form.pending_rendering_datas.empty()) continue;
+                if (not chunk_form.pending_rendering_data) continue;
 
-                chunk_data.swap(chunk_form.pending_rendering_datas);
+                chunk_data_ptr.swap(chunk_form.pending_rendering_data);
             }
 
             auto const dx = u64(std::abs(chunk_pos.x - p_cx));
             auto const dy = u64(std::abs(chunk_pos.y - p_cy));
 
-            for (auto sub_idx : std::views::iota(0, 4)) {
-                auto& data = chunk_data[sub_idx];
+            auto& chunk_data = *chunk_data_ptr;
 
-                if (data.mesh.is_valid() and data.mesh->get_surface_count() > 0) {
-                    auto const lock = std::unique_lock(chunk_form.data_mutex);
-                    update_chunk_mesh(chunk_form, chunk_pos, data.mesh->get_mesh(), sub_idx);
-                }
+            if (chunk_data.mesh.is_valid() and chunk_data.mesh->get_surface_count() > 0) {
+                auto const lock = std::unique_lock(chunk_form.data_mutex);
+                update_chunk_mesh(chunk_form, chunk_pos, chunk_data.mesh->get_mesh());
+            }
 
-                if (data.complex_instance.empty()) continue;
-
+            if (not chunk_data.complex_instance.empty()) {
                 auto const lock = std::unique_lock(chunk_form.data_mutex);
 
-                if (not chunk_form.mesh_instances[sub_idx]) update_chunk_mesh(chunk_form, chunk_pos, nullptr, sub_idx);
+                if (not chunk_form.mesh_instance) update_chunk_mesh(chunk_form, chunk_pos, nullptr);
                 if (not chunk_form.dynamic_body) {
                     chunk_form.dynamic_body = memnew(StaticBody3D);
-                    chunk_form.mesh_instances[sub_idx]->add_child(chunk_form.dynamic_body);
+                    chunk_form.mesh_instance->add_child(chunk_form.dynamic_body);
                 }
                 else while (chunk_form.dynamic_body->get_child_count() > 0) {
                     auto child = chunk_form.dynamic_body->get_child(0);
@@ -744,7 +752,7 @@ namespace craftbuild {
                 }
 
                 auto grouped_instances = std::unordered_map<u32, std::vector<ComplexBlockInstance>>();
-                for (auto&& inst : data.complex_instance) {
+                for (auto&& inst : chunk_data.complex_instance) {
                     auto box = Ref<BoxShape3D>();
                     box.instantiate();
                     box->set_size(Vector3(1.0f, 0.1f, 1.0f));
@@ -775,7 +783,7 @@ namespace craftbuild {
 
                     if (not chunk_form.multi_mesh_instance) {
                         chunk_form.multi_mesh_instance = memnew(MultiMeshInstance3D);
-                        chunk_form.mesh_instances[sub_idx]->add_child(chunk_form.multi_mesh_instance);
+                        chunk_form.mesh_instance->add_child(chunk_form.multi_mesh_instance);
                     }
 
                     chunk_form.multi_mesh_instance->set_multimesh(multimesh);
@@ -796,7 +804,7 @@ namespace craftbuild {
     }
 
     auto Client::upload_chunk_collision(ChunkForm& chunk_form) -> void {
-        if (not chunk_form.mesh_instances[0]) return;
+        if (not chunk_form.mesh_instance) return;
 
         {
             auto const lock = std::scoped_lock(chunk_form.geometry_mutex);
@@ -805,7 +813,7 @@ namespace craftbuild {
 
         if (not chunk_form.collision_body) {
             chunk_form.collision_body = memnew(StaticBody3D);
-            chunk_form.mesh_instances[0]->add_child(chunk_form.collision_body);
+            chunk_form.mesh_instance->add_child(chunk_form.collision_body);
         }
 
         if (not chunk_form.collision_shape) {
@@ -832,7 +840,7 @@ namespace craftbuild {
     }
 
     auto Client::upload_chunk_occluder(ChunkForm& chunk_form) -> void {
-        if (not chunk_form.mesh_instances[0]) return;
+        if (not chunk_form.mesh_instance) return;
 
         {
             auto const lock = std::scoped_lock(chunk_form.geometry_mutex);
@@ -841,7 +849,7 @@ namespace craftbuild {
 
         if (not chunk_form.occluder_instance) {
             chunk_form.occluder_instance = memnew(OccluderInstance3D);
-            chunk_form.mesh_instances[0]->add_child(chunk_form.occluder_instance);
+            chunk_form.mesh_instance->add_child(chunk_form.occluder_instance);
         }
 
         static auto occluder_faces = PackedVector3Array();
@@ -865,20 +873,24 @@ namespace craftbuild {
         chunk_form.occluder_instance->set_occluder(occluder_array);
     }
 
-    auto Client::update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void {
-        if (not chunk_form.mesh_instances[submesh_idx]) {
+    auto Client::update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32> const& pos, Ref<ArrayMesh> const& mesh) -> void {
+        if (not chunk_form.mesh_instance) {
             auto mi = memnew(MeshInstance3D);
             mi->set_position(Vector3(fsize(pos.x * Chunk::WIDTH), 0, fsize(pos.y * Chunk::WIDTH)));
             add_child(mi);
-            chunk_form.mesh_instances[submesh_idx] = mi;
+            chunk_form.mesh_instance = mi;
         }
 
-        chunk_form.mesh_instances[submesh_idx]->set_mesh(mesh);
+        chunk_form.mesh_instance->set_mesh(mesh);
     }
 
     auto Client::update_distant_chunks() -> void {
-        auto const p_cx = i64(player_x.load(std::memory_order::relaxed) / Chunk::WIDTH);
-        auto const p_cy = i64(player_z.load(std::memory_order::relaxed) / Chunk::WIDTH);
+        auto const px = player_x.load(std::memory_order::relaxed);
+        auto const pz = player_z.load(std::memory_order::relaxed);
+
+        auto const p_cx = i64(px / Chunk::WIDTH);
+        auto const p_cy = i64(pz / Chunk::WIDTH);
+
         auto const unload_dist = render_distance + 4;
         auto const simplify_dist = simulate_distance + 2;
 
@@ -897,6 +909,10 @@ namespace craftbuild {
 
                 auto const dx = u64(std::abs(chunk_pos.x - p_cx));
                 auto const dy = u64(std::abs(chunk_pos.y - p_cy));
+
+				if (chunk_form.current_lod.load(std::memory_order::acquire) != get_lod(chunk_pos, Pos2D(px, pz))) {
+					chunk_form.dirty.store(true, std::memory_order::release);
+				}
 
                 if (dx > unload_dist or dy > unload_dist) {
                     {
@@ -963,7 +979,16 @@ namespace craftbuild {
         return chunk;
     }
 
-    auto Client::ref_form(i32 cx, i32 cy) -> ChunkForm& {
+    auto Client::get_form(i32 cx, i32 cy) -> ChunkForm* {
+        auto const cpos = Pos2D(cx, cy);
+
+        std::shared_lock lock(chunks_mutex);
+        if (not chunks.contains(cpos)) return nullptr;
+
+        return &std::get<1>(chunks[cpos]);
+    }
+
+    auto Client::get_or_create_form(i32 cx, i32 cy) -> ChunkForm& {
         auto const cpos = Pos2D(cx, cy);
 
         std::unique_lock lock(chunks_mutex);
@@ -983,7 +1008,8 @@ namespace craftbuild {
         auto const lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
         auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
-        return chunk->get_block({ u8(lx), u8(wy), u8(lz) });
+		auto const lock = std::shared_lock(chunk->data_mutex);
+        return chunk->get_block(Pos3D(u8(lx), u8(wy), u8(lz)));
     }
 
     auto Client::set_chunk(std::shared_ptr<Chunk>& chunk, i32 cx, i32 cy) -> void {
@@ -1007,6 +1033,7 @@ namespace craftbuild {
         auto const lx = (wx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
         auto const lz = (wz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH;
 
+		auto const lock = std::unique_lock(chunk->data_mutex);
         chunk->set_block({ u8(lx), u8(wy), u8(lz) }, block_id);
     }
 

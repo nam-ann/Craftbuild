@@ -95,15 +95,16 @@ export namespace craftbuild {
         auto start_network_thread() -> void;
         auto start_scheduler_thread() -> void;
         auto submit_jobs() -> void;
-		auto upload_meshes(std::vector<Pos2D<i32>>& chunks_to_upload) -> UploadState;
+		auto upload_meshes(std::vector<Pos2D<i32>> const& chunks_to_upload) -> UploadState;
         auto upload_chunk_collision(ChunkForm& chunk_form) -> void;
         auto upload_chunk_occluder(ChunkForm& chunk_form) -> void;
-        auto update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32>& pos, Ref<ArrayMesh> const& mesh, i32 submesh_idx) -> void;
+        auto update_chunk_mesh(ChunkForm& chunk_form, Pos2D<i32> const& pos, Ref<ArrayMesh> const& mesh) -> void;
         auto update_distant_chunks() -> void;
 
         auto get_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
         auto get_or_create_chunk(i32 cx, i32 cy) -> std::shared_ptr<Chunk>;
-        auto ref_form(i32 cx, i32 cy) -> ChunkForm&;
+        auto get_form(i32 cx, i32 cy) -> ChunkForm*;
+        auto get_or_create_form(i32 cx, i32 cy) -> ChunkForm&;
         auto get_global_block_id(i32 wx, i32 wy, i32 wz) -> u32;
         auto set_chunk(std::shared_ptr<Chunk>& chunk, i32 cx, i32 cy) -> void;
         auto set_global_block_id(u32 block_id, i32 wx, i32 wy, i32 wz) -> void;

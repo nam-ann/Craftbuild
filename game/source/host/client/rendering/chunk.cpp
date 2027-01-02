@@ -11,7 +11,7 @@ import game.util.logging;
 import game.world.block;
 import game.world.block.block_data;
 
-// Sorry, but I don't really understand what tf is generate_mesh doing, but I still can upgrade it btw
+// Sorry, but I don't really understand what tf is generate_form doing, but I still can upgrade it btw
 // Greedy Meshing is easy to understand but code :(
 
 namespace craftbuild {
@@ -22,17 +22,14 @@ namespace craftbuild {
 
     auto ChunkForm::clear() noexcept -> void {
         try {
-            for (auto& mesh_instance : mesh_instances) {
-                if (mesh_instance) mesh_instance->queue_free();
-                mesh_instance = nullptr;
-            }
-
+            if (mesh_instance) mesh_instance->queue_free();
             if (collision_body) collision_body->queue_free();
             if (collision_shape) collision_shape->queue_free();
             if (occluder_instance) occluder_instance->queue_free();
             if (multi_mesh_instance) multi_mesh_instance->queue_free();
             if (dynamic_body) dynamic_body->queue_free();
 
+            mesh_instance = nullptr;
             collision_body = nullptr;
             collision_shape = nullptr;
             occluder_instance = nullptr;
@@ -62,8 +59,6 @@ namespace craftbuild {
         collision_faces.swap(other.collision_faces);
     }
 
-    static auto get_submesh_index(u8 y) -> u8 { return std::clamp(y / (Chunk::HEIGHT / 4), 0, 3); }
-
     struct MeshData final {
         std::vector<Pos3D<fsize>> vertices;
         std::vector<Pos3D<fsize>> normals;
@@ -78,24 +73,22 @@ namespace craftbuild {
         MeshData transparent_mesh;
     };
 
-    auto ChunkForm::generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> const& neighbors, std::array<Ref<ShaderMaterial>, 3> const& mats) -> void {
+    auto ChunkForm::generate_form(Chunk const& chunk, std::array<std::shared_ptr<Chunk const>, 4> const& neighbor_ptrs, std::array<Ref<ShaderMaterial>, 3> const& mats, u8 lod) -> void {
         thread_local auto [geometry, meshes_data] = [] {
             auto geometry = GeometryData();
-            auto meshes_data = std::array<MeshesData, 4>();
+            auto meshes_data = MeshesData();
 
             static constexpr auto reserve = [](MeshData& mesh_data) {
-                mesh_data.vertices.reserve(1024);
-                mesh_data.normals.reserve(1024);
-                mesh_data.indices.reserve(1536);
-                mesh_data.uvs.reserve(1024);
-                mesh_data.uvs_layer.reserve(1024);
+                mesh_data.vertices.reserve(4096);
+                mesh_data.normals.reserve(4096);
+                mesh_data.indices.reserve(6144);
+                mesh_data.uvs.reserve(4096);
+                mesh_data.uvs_layer.reserve(4096);
             };
 
-            for (auto& mesh : meshes_data) {
-                reserve(mesh.opaque_mesh);
-                reserve(mesh.cutout_mesh);
-                reserve(mesh.transparent_mesh);
-            }
+            reserve(meshes_data.opaque_mesh);
+            reserve(meshes_data.cutout_mesh);
+            reserve(meshes_data.transparent_mesh);
 
             geometry.collision_faces.reserve(6144);
             geometry.occluder_faces.reserve(6144);
@@ -111,11 +104,9 @@ namespace craftbuild {
             mesh_data.uvs_layer.clear();
         };
 
-        for (auto& mesh : meshes_data) {
-            clear(mesh.opaque_mesh);
-            clear(mesh.cutout_mesh);
-            clear(mesh.transparent_mesh);
-        }
+        clear(meshes_data.opaque_mesh);
+        clear(meshes_data.cutout_mesh);
+        clear(meshes_data.transparent_mesh);
 
         geometry.collision_faces.clear();
         geometry.occluder_faces.clear();
@@ -125,8 +116,8 @@ namespace craftbuild {
         auto const TRANSPARENT = tag_registry::get_id("transparent");
 
         auto mutexes_to_lock = std::array<std::shared_mutex*, 5>{};
-        mutexes_to_lock.back() = &data_mutex;
-        for (auto&& [c, m] : std::views::zip(neighbors, mutexes_to_lock)) if (c) m = &c->data_mutex;
+        mutexes_to_lock.back() = &chunk.data_mutex;
+        for (auto&& [c, m] : std::views::zip(neighbor_ptrs, mutexes_to_lock)) if (c) m = &c->data_mutex;
 
         std::ranges::sort(mutexes_to_lock);
 
@@ -137,9 +128,62 @@ namespace craftbuild {
             return block_registry::get_block(id).get_texture_layer(Face::TOP) == -1;
         };
 
-        auto block_n_tag = [this, &chunk, &neighbors](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, std::unordered_set<u32> const*>> {
+        auto representative = [&chunk, AIR, TRANSPARENT, CUTOUT, lod, &is_complex_block](u8 x, u8 y, u8 z) -> Pos3D<u8> {
+            x = u8(x - x % lod);
+            y = u8(y - y % lod);
+            z = u8(z - z % lod);
+
+            auto best = Pos3D<u8>(x, y, z);
+            auto best_rank = 0;
+
+            for (auto dy : std::views::iota(0, std::min<i32>(lod, Chunk::HEIGHT - y)) | std::views::reverse) {
+                for (auto dx : std::views::iota(0, i32(lod))) {
+                    for (auto dz : std::views::iota(0, i32(lod))) {
+                        auto const pos = Pos3D(u8(x + dx), u8(y + dy), u8(z + dz) );
+                        auto const id = chunk.get_block(pos);
+                        if (id == AIR or is_complex_block(id)) continue;
+
+                        auto const tags = chunk.get_tag(pos);
+                        auto const rank = tags and tags->contains(TRANSPARENT) ? 1 : tags and tags->contains(CUTOUT) ? 2 : 3;
+
+                        if (rank == 3) return pos;
+                        if (rank > best_rank) { best = pos; best_rank = rank; }
+                    }
+                }
+            }
+
+            return best;
+        };
+
+        thread_local auto cache = std::vector<std::optional<Pos3D<u8>>>();
+
+        auto const w = Chunk::WIDTH / lod;
+        auto const h = (Chunk::HEIGHT + lod - 1) / lod;
+        if (lod > 1) cache.assign(w * h * w, std::nullopt);
+
+        auto pick = [&lod, &chunk, w, h, &representative](u8 x, u8 y, u8 z) -> Pos3D<u8> {
+            if (lod == 1) return Pos3D(x, y, z);
+
+            auto& slot = cache[(y / lod * w + z / lod) * w + x / lod];
+            if (not slot) slot = representative(x, y, z);
+
+            return slot.value();
+        };
+
+        auto neighbors = std::array<Chunk const*, 4>{};
+
+        std::ranges::transform(neighbor_ptrs, neighbors.begin(), [](auto const& c) {
+            if (not c) return (Chunk const*)(nullptr);
+
+            auto& neighbor = *c;
+            if (not neighbor.generated.load(std::memory_order::acquire)) return (Chunk const*)(nullptr);
+
+			return &neighbor;
+        });
+
+        auto block_n_tag = [this, &chunk, &neighbors, &pick](i32 bx, u8 by, i32 bz) -> std::optional<std::tuple<u32, std::unordered_set<u32> const*>> {
             if (bx < Chunk::WIDTH and bx >= 0 and bz < Chunk::WIDTH and bz >= 0) {
-                auto const pos = Pos3D(u8(bx), by, u8(bz));
+                auto const pos = pick(u8(bx), by, u8(bz));
                 return std::tuple(chunk.get_block(pos), chunk.get_tag(pos));
             }
 
@@ -148,11 +192,10 @@ namespace craftbuild {
                              bz >= Chunk::WIDTH ? 2 :
                              bz <  0            ? 3 : 0;
 
-            auto const& neighbor_ptr = neighbors[nid];
-            if (not neighbor_ptr) return std::nullopt;
+            auto const neighbor_ptr = neighbors[nid];
 
-            auto& neighbor = *neighbor_ptr;
-            if (not neighbor.generated.load(std::memory_order::acquire)) return std::nullopt;
+            if (not neighbor_ptr) return std::nullopt;
+			auto& neighbor = *neighbor_ptr;
 
             auto lz = u8((bz % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
             auto lx = u8((bx % Chunk::WIDTH + Chunk::WIDTH) % Chunk::WIDTH);
@@ -162,7 +205,7 @@ namespace craftbuild {
         };
 
         auto render_type = [this, AIR, CUTOUT, TRANSPARENT, &is_complex_block, &block_n_tag](i32 bx, u8 by, i32 bz) -> RenderingType {
-            auto const block = block_n_tag(bx, by, bz);
+			auto const block = block_n_tag(bx, by, bz);
 
             if (not block) return RenderingType::CUTOUT;
             auto const [id, tag_ptr] = block.value();
@@ -191,8 +234,8 @@ namespace craftbuild {
             return false;
         };
 
-        auto get_block_layer = [this, &chunk, AIR, &is_complex_block](u8 bx, u8 by, u8 bz, Face face) -> i32 {
-            auto const id = chunk.get_block({ bx, by, bz });
+        auto get_block_layer = [this, &chunk, AIR, &is_complex_block, &pick](u8 bx, u8 by, u8 bz, Face face) -> i32 {
+            auto const id = chunk.get_block(pick(bx, by, bz));
             if (id == AIR or is_complex_block(id)) return -1;
 
             return block_registry::get_block(id).get_texture_layer(face);
@@ -271,13 +314,9 @@ namespace craftbuild {
                         start[u] = f32(i);
                         start[v] = f32(j);
 
-                        auto const avg_y = u8(start[1]);
-                        auto const s_idx = get_submesh_index(avg_y);
-
-                        auto& data = meshes_data[s_idx];
                         auto& mesh =
-                            current_face.render_type == RenderingType::OPAQUE ? data.opaque_mesh :
-                            current_face.render_type == RenderingType::CUTOUT ? data.cutout_mesh : data.transparent_mesh;
+                            current_face.render_type == RenderingType::OPAQUE ? meshes_data.opaque_mesh :
+                            current_face.render_type == RenderingType::CUTOUT ? meshes_data.cutout_mesh : meshes_data.transparent_mesh;
 
                         auto const p0 = Pos3D(start[0], start[1], start[2]);
                         auto const p1 = Pos3D(start[0] + du[0], start[1] + du[1], start[2] + du[2]);
@@ -347,9 +386,7 @@ namespace craftbuild {
             geometry_data.swap(geometry);
         }
 
-        auto chunk_data = std::vector<RenderingData>();
-
-        chunk_data.resize(4);
+        auto chunk_data = std::make_unique<RenderingData>();
 
         for (auto x : std::views::iota(0ub, Chunk::WIDTH)) {
             for (auto y : std::views::iota(0ub, Chunk::HEIGHT)) {
@@ -357,7 +394,7 @@ namespace craftbuild {
                     auto const id = chunk.get_block({ x, y, z });
 
                     if (not is_complex_block(id)) continue;
-                    chunk_data[get_submesh_index(y)].complex_instance.emplace_back(id, Pos3D(x, y, z));
+                    chunk_data->complex_instance.emplace_back(id, Pos3D(x, y, z));
                 }
             }
         }
@@ -393,26 +430,25 @@ namespace craftbuild {
             return array;
         };
 
-        for (auto&& [mesh, data] : std::views::zip(meshes_data, chunk_data)) {
-            auto& opaque_mesh = mesh.opaque_mesh;
-            auto& cutout_mesh = mesh.cutout_mesh;
-            auto& transparent_mesh = mesh.transparent_mesh;
+        auto& opaque_mesh = meshes_data.opaque_mesh;
+        auto& cutout_mesh = meshes_data.cutout_mesh;
+        auto& transparent_mesh = meshes_data.transparent_mesh;
 
-            if (opaque_mesh.vertices.empty() and cutout_mesh.vertices.empty() and transparent_mesh.vertices.empty()) continue;
+        if (not opaque_mesh.vertices.empty() or not cutout_mesh.vertices.empty() or not transparent_mesh.vertices.empty()) {
+            chunk_data->mesh.instantiate();
 
-            data.mesh.instantiate();
-
-            for (auto&& [part, mat] : std::views::zip(std::array{ &opaque_mesh, &cutout_mesh, &transparent_mesh }, mats)) {
+            for (auto&& [part, mat] : std::views::zip(std::array{&opaque_mesh, &cutout_mesh, &transparent_mesh}, mats)) {
                 if (part->vertices.empty()) continue;
-                data.mesh->add_surface(Mesh::PRIMITIVE_TRIANGLES, create_array(*part), {}, {}, mat);
+                chunk_data->mesh->add_surface(Mesh::PRIMITIVE_TRIANGLES, create_array(*part), {}, {}, mat);
+            }
+
+            {
+                auto lock = std::scoped_lock(rendering_mutex);
+                pending_rendering_data.swap(chunk_data);
             }
         }
 
-        {
-            auto lock = std::scoped_lock(rendering_mutex);
-            pending_rendering_datas.swap(chunk_data);
-        }
-
-        chunk.dirty.store(false, std::memory_order::release);
+		current_lod.store(lod, std::memory_order::release);
+        dirty.store(false, std::memory_order::release);
     }
 }

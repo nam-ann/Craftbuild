@@ -53,7 +53,7 @@ export namespace craftbuild {
     };
 
     struct ChunkForm final {
-        std::array<MeshInstance3D*, 4> mesh_instances = {};
+        MeshInstance3D* mesh_instance = nullptr;
         StaticBody3D* collision_body = nullptr;
         CollisionShape3D* collision_shape = nullptr;
         OccluderInstance3D* occluder_instance = nullptr;
@@ -65,12 +65,15 @@ export namespace craftbuild {
         GeometryData geometry_data;
         mutable std::mutex geometry_mutex;
 
-        std::vector<RenderingData> pending_rendering_datas;
+        std::unique_ptr<RenderingData> pending_rendering_data;
         mutable std::mutex rendering_mutex;
+
+        std::atomic<bool> dirty = true;
+        std::atomic<u8> current_lod = 0ub;
 
         auto clear() noexcept -> void;
         auto simplify() noexcept -> void;
 
-        auto generate_mesh(Chunk& chunk, std::array<std::shared_ptr<Chunk>, 4> const& neighbors, std::array<Ref<ShaderMaterial>, 3> const& mats) -> void;
+        auto generate_form(Chunk const& chunk, std::array<std::shared_ptr<Chunk const>, 4> const& neighbors, std::array<Ref<ShaderMaterial>, 3> const& mats, u8 lod) -> void;
     };
 }

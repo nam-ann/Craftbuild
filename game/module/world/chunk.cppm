@@ -36,7 +36,6 @@ export namespace craftbuild {
         Pos2D<i32> chunk_pos;
         TrapezoidHeight height_provider{ VerticalAnchor::absolute(18), VerticalAnchor::absolute(38), 8 };
         std::atomic<bool> generated = false;
-        std::atomic<bool> dirty = true;
         mutable std::shared_mutex data_mutex;
 
         u8 chunk_version = 0ub;

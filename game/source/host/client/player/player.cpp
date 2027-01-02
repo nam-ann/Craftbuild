@@ -8,10 +8,10 @@ module;
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
-#include <godot_cpp/classes/box_shape3d.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/spring_arm3d.hpp>
+#include <godot_cpp/classes/capsule_shape3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
@@ -32,6 +32,7 @@ import game.util.logging;
 import game.host.client;
 import game.host.client.player.skin;
 import game.host.client.texture.atlas_texture;
+import game.host.client.rendering.chunk;
 import game.world.chunk;
 
 namespace craftbuild {
@@ -41,10 +42,11 @@ namespace craftbuild {
     auto Player::_ready() -> void {
         // Collision
         if (auto collision = get_node<CollisionShape3D>("Shape")) {
-            auto box = memnew(BoxShape3D);
-            box->set_size(Vector3(0.8f, 1.8f, 0.3f));
+            auto capsule = memnew(CapsuleShape3D);
+            capsule->set_radius(0.3f);
+            capsule->set_height(1.8f);
 
-            collision->set_shape(box);
+            collision->set_shape(capsule);
             collision->set_position(Pos3D(0.0fz, 1.0fz, 0.0fz));
 
             set_collision_layer(0);
@@ -343,23 +345,23 @@ namespace craftbuild {
                         auto const cx = i32(std::floor(f32(block_pos.x) / Chunk::WIDTH));
                         auto const cy = i32(std::floor(f32(block_pos.z) / Chunk::WIDTH));
 
-                        if (auto chunk = client->get_chunk(cx, cy)) {
-                            chunk->dirty.store(true, std::memory_order::release);
+                        if (auto chunk_form = client->get_form(cx, cy)) {
+                            chunk_form->dirty.store(true, std::memory_order::release);
 
                             auto mark_neighbor = [&](Pos2D<i32> const& offset) {
-                                if (auto neighbor = client->get_chunk(cx + offset.x, cy + offset.y)) {
-                                    neighbor->dirty.store(true, std::memory_order::release);
+                                if (auto neighbor_form = client->get_form(cx + offset.x, cy + offset.y)) {
+                                    neighbor_form->dirty.store(true, std::memory_order::release);
                                 }
                             };
 
                             switch (block_pos.x - cx * Chunk::WIDTH) {
                             case 0:                mark_neighbor({ -1, 0 }); break;
-                            case Chunk::WIDTH - 1: mark_neighbor({ 1, 0 }); break;
+                            case Chunk::WIDTH - 1: mark_neighbor({  1, 0 }); break;
                             }
 
                             switch (block_pos.z - cy * Chunk::WIDTH) {
                             case 0:                mark_neighbor({ 0, -1 }); break;
-                            case Chunk::WIDTH - 1: mark_neighbor({ 0, 1 }); break;
+                            case Chunk::WIDTH - 1: mark_neighbor({ 0,  1 }); break;
                             }
                         }
                     }

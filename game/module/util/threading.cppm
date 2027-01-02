@@ -29,6 +29,8 @@ export namespace craftbuild {
         ThreadPool(usize n);
         ~ThreadPool();
 
+        auto resize(usize n) -> void;
+
         auto enqueue(ThreadPoolCallable auto&& f) -> void {
             {
                 auto lock = std::scoped_lock(mutex);
@@ -36,5 +38,8 @@ export namespace craftbuild {
             }
             cv.notify_one();
         }
+
+        auto join_all() -> void;
+        auto stop_all() -> void;
     };
 }
